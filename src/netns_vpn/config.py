@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """The configuration of a VPN, and the OpenVPN file generated from it.
 
 The .ovpn file comes from the VPN's provider and is not trusted: only the directives that

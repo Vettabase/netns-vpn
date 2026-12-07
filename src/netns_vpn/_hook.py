@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """OpenVPN's up hook: moves the tun device into the VPN's namespace and configures it there.
 
 Run by OpenVPN, as root, each time it opens the tun device:

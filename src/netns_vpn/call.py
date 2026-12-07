@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Call a Python function in a VPN's namespace, so every connection it opens goes through the VPN.
 
 The function runs in a child Python process that enters the namespace before importing anything

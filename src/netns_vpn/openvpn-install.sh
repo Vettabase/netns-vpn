@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
 #
 # openvpn-install.sh - Install OpenVPN 2.6 or later, which netns_vpn runs VPNs with.
 #

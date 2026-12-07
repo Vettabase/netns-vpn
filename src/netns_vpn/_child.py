@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """The child process of call_in_vpn(): enters the namespace, then runs the call.
 
     python -I -m netns_vpn._child <namespace> <result fd>

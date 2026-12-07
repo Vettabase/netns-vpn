@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Bring VPNs up and down: one network namespace each, OpenVPN running in the host's namespace.
 
 Each VPN has a directory, private to root, under the state directory: the generated OpenVPN

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Run OpenVPN tunnels in their own Linux network namespaces, and call Python functions through
 them."""
 
