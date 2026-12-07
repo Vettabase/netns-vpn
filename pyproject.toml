@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "netns-vpn"
+version = "0.1.0"
+description = "Run OpenVPN tunnels in their own Linux network namespaces, and call Python functions through them."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+netns_vpn = ["openvpn-install.sh"]

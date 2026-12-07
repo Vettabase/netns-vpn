@@ -1,0 +1,14 @@
+"""Exceptions raised by netns_vpn."""
+
+
+class VpnError(Exception):
+    """A VPN cannot be brought up, taken down or used."""
+
+
+class VpnConfigError(VpnError):
+    """The configuration passed for a VPN is not valid."""
+
+
+class VpnCallError(VpnError):
+    """A call through a VPN failed outside the called function, or with an exception that
+    cannot be sent back to the caller."""
