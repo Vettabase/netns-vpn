@@ -44,3 +44,7 @@ whose OpenVPN stopped or whose configuration changed, and takes down the others.
 
 The namespace has no route to the internet and cannot reach the host's DNS resolver, so
 calls through a VPN use IP addresses, not names.
+
+## License
+
+GNU Affero General Public License, version 3: see [LICENSE](LICENSE).
