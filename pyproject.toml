@@ -17,3 +17,6 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "netns_vpn.vpn_types.openvpn" = ["install.sh"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

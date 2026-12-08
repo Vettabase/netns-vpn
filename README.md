@@ -79,6 +79,19 @@ the VPN's directory, installs its software, and starts, checks and stops the tun
 tunnel has its addresses, it calls `netns_vpn.interface.attach()`, which moves the interface
 into the namespace, sets its addresses and routes everything through it.
 
+## Tests
+
+`setup.sh` creates `.venv`, with this package installed from the checkout and pytest. The live
+suite tests the one VPN up on the host: running and connected, reaching
+`NETNS_VPN_TEST_TARGET`, a host behind it that answers ping, while the host's own connections
+bypass it, and reconnecting after its connection is broken with its type's signal. Run it as
+root:
+
+```sh
+./setup.sh
+NETNS_VPN_TEST_TARGET=<address> tests/run_all.sh -s
+```
+
 ## License
 
 GNU Affero General Public License, version 3: see [LICENSE](LICENSE).
