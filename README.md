@@ -1,11 +1,12 @@
 # netns-vpn
 
-netns-vpn allows you to run several VPNs, it sets up a tunnel in a Linux network namespace,
-and it calls Python functions through the desired tunnel. The namespaces are named `vpn-<name>`.
-The host's routes, addresses and firewall are never changed, and they are used for the connections
-that don't run through netns-vpn.
+netns-vpn allows you to run several VPNs on the same host and use them via the same Python program.
+It sets up a tunnel in a Linux network namespace, and it calls Python functions through the desired
+tunnel. The namespaces are named `vpn-<name>`. The host's routes, addresses and firewall are never
+changed, and they are used for the connections that don't run through netns-vpn.
 
-Traffic for one VPN never goes through another, or through the host's network configuration.
+Traffic for one VPN never goes through another, and never follows the host's routes;
+only the tunnel's own connection to its VPN server uses the host's network.
 
 Each VPN has a type, which runs its tunnel: its software (such as OpenVPN), settings, files,
 checks and limits belong to the type alone. The package core knows nothing of any VPN software.
@@ -14,7 +15,8 @@ checks and limits belong to the type alone. The package core knows nothing of an
 
 netns-vpn solves the problem of having several VPNs whose configuration you can't completely
 trust, each of which must be used for some connections but not for others. No VPN will be able
-to route traffic it shouldn't route, and incompatibilities between VPNs won't matter.
+to route traffic it shouldn't route, and incompatibilities between VPNs (such as overlapping
+subnets or clashing routes) will be avoided.
 
 netns-vpn was created as part of [VettaCloud](https://vettacloud.com), a metacloud platform
 specialised in databases. netns-vpn allows VettaCloud to route connections to the various
@@ -56,7 +58,7 @@ whose tunnel stopped or whose configuration changed, and takes down the others.
 The namespace has no route to the internet and cannot reach the host's DNS resolver, so
 calls through a VPN use IP addresses, not names.
 
-## VPN types
+## VPN Types
 
 ### openvpn
 
