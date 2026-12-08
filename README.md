@@ -32,26 +32,43 @@ Each VPN type adds its own, needed only when a VPN of that type is brought up.
 
 ## Use
 
+### Calling Through a VPN
+
 ```python
-from netns_vpn import VpnConfig, call_in_vpn, list_vpns, reconcile
+from netns_vpn import call_in_vpn
 
-reconcile([
-    VpnConfig(name='lab', type='openvpn',
-              settings={'username': 'user', 'password': 'secret'},
-              files={'lab.ovpn': open('lab.ovpn', 'rb').read()}),
-])
-print(list_vpns())
+# fetch_version must be defined at the top level of an importable module. The positional and
+# keyword arguments after it are its own; timeout is call_in_vpn's, in seconds.
+version = call_in_vpn('lab', fetch_version, '10.0.0.1', port=443, timeout=30)
+```
 
-# fetch_version must be defined at the top level of an importable module.
-version = call_in_vpn('lab', fetch_version, 'https://10.0.0.1', timeout=30)
+### Managing VPNs
+
+```python
+from pathlib import Path
+
+from netns_vpn import VpnConfig, down, list_vpns, reconcile, up
+
+lab = VpnConfig(
+    name='lab', type='openvpn',
+    settings={'username': 'user', 'password': 'secret',
+              'key_passphrase': 'passphrase', 'ping_restart': '60'},
+    files={'lab.ovpn': Path('lab.ovpn').read_bytes(),
+           'ca.crt': Path('ca.crt').read_bytes()},  # named by lab.ovpn
+)
+
+# Each function takes state_dir, where the VPNs' files are kept: /run/netns-vpn by default.
+up(lab)               # bring up one VPN
+print(list_vpns())    # the VPNs up on this host, with their status
+down('lab')           # take one VPN down
+
+# Bring up the VPNs passed that are missing, stopped or changed; take down the others.
+reconcile([lab])
 ```
 
 `VpnConfig` takes the VPN's name, its type, one of `VPN_TYPES`, and the type's settings, as
 strings, and files, as bytes, by file name. The type refuses settings and files it does not
 know.
-
-`up()` and `down()` act on one VPN. `reconcile()` brings up the VPNs passed that are missing,
-whose tunnel stopped or whose configuration changed, and takes down the others.
 
 ## Limits
 
