@@ -125,4 +125,6 @@ NETNS_VPN_TEST_TARGET=<address> tests/run_all.sh -s
 
 ## License
 
+Copyright 2026 Vettabase Ltd.
+
 GNU Affero General Public License, version 3: see [LICENSE](LICENSE).
