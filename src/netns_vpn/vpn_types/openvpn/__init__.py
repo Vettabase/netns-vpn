@@ -7,6 +7,7 @@ packet from the server after which OpenVPN reconnects, 60 unless given.
 Files: exactly one .ovpn file, supplied by the provider, and the files it names by path.
 """
 
+import logging
 import os
 import signal
 import subprocess
@@ -25,6 +26,8 @@ _PID_FILE = 'openvpn.pid'
 _LOG_FILE = 'openvpn.log'
 
 _STOP_TIMEOUT = 10
+
+_log = logging.getLogger(__name__)
 
 
 class OpenVpn(VpnType):
@@ -68,6 +71,8 @@ class OpenVpn(VpnType):
         while _pid(vpn_dir) == pid and time.monotonic() < deadline:
             time.sleep(0.1)
         if _pid(vpn_dir) == pid:
+            _log.warning('VPN %s: OpenVPN did not stop within %d s of SIGTERM; killed',
+                         vpn_dir.name, _STOP_TIMEOUT, extra={'vpn': vpn_dir.name})
             os.kill(pid, signal.SIGKILL)
 
 

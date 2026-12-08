@@ -70,6 +70,13 @@ from netns_vpn import call_in_vpn
 version = call_in_vpn('lab', fetch_version, '10.0.0.1', port=443, timeout=30)
 ```
 
+## Logging
+
+netns-vpn logs to the `netns_vpn` logger: what `up()`, `down()` and `reconcile()` change, at
+`INFO`; what they find broken and repair, at `WARNING`; failures, `call_in_vpn()`'s own included,
+at `ERROR`, with the exception. A record about one VPN has its name as `vpn`. netns-vpn adds no
+handler: the application chooses where the records go and from which level.
+
 ## Limitations
 
 The namespace has no route to the internet and cannot reach the host's DNS resolver, so

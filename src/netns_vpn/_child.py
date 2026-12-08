@@ -4,7 +4,9 @@
     python -I -m netns_vpn._child <namespace> <result fd>
 
 Reads from stdin the caller's sys.path, then the function and its arguments, all pickled, and
-writes (True, result) or (False, exception), pickled, to the result file descriptor.
+writes to the result file descriptor, pickled, one of: ('result', value), the function's
+result; ('raised', exception), the function's exception; ('failed', exception), the call could
+not be made or its result not sent.
 """
 
 import os
@@ -31,18 +33,25 @@ def main(argv: list[str]) -> None:
             stdin = sys.stdin.buffer
             sys.path[:] = pickle.load(stdin)
             func, args, kwargs = pickle.load(stdin)
-            outcome = (True, func(*args, **kwargs))
         except Exception as exc:
-            outcome = (False, exc)
+            outcome = ('failed', exc)
+        else:
+            try:
+                outcome = ('result', func(*args, **kwargs))
+            except Exception as exc:
+                outcome = ('raised', exc)
         try:
             data = pickle.dumps(outcome)
         except Exception:
             # The result or the exception cannot be pickled: send what can be told of it.
-            data = pickle.dumps((False, VpnCallError(
-                ''.join(traceback.format_exception(outcome[1])) if not outcome[0]
-                else f'The result of type {type(outcome[1]).__name__} cannot be pickled')))
+            kind, value = outcome
+            if kind == 'result':
+                outcome = ('failed', VpnCallError(
+                    f'The result of type {type(value).__name__} cannot be pickled'))
+            else:
+                outcome = (kind, VpnCallError(''.join(traceback.format_exception(value))))
+            data = pickle.dumps(outcome)
         result_file.write(data)
-
 
 if __name__ == '__main__':
     main(sys.argv)

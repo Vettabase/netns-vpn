@@ -4,10 +4,15 @@
 Each VPN has a directory, private to root, under the state directory: its type, the files the
 type rendered from the configuration, and their fingerprint. A VPN is managed by this package
 when it has both that directory and its namespace.
+
+Logged to the netns_vpn logger, each record with the VPN's name as `vpn` when it concerns one:
+what up(), down() and reconcile() change, at INFO; what they find broken and repair, at WARNING;
+their failures, at ERROR, with the exception.
 """
 
 import hashlib
 import json
+import logging
 import os
 import shutil
 from dataclasses import dataclass
@@ -19,6 +24,8 @@ from .errors import VpnError
 from .vpn_types import VpnType, get_vpn_type
 
 DEFAULT_STATE_DIR = Path('/run/netns-vpn')
+
+_log = logging.getLogger(__name__)
 
 # Files of the core in each VPN's directory; the type's files go beside them.
 _TYPE_FILE = 'type'
@@ -38,6 +45,76 @@ class VpnStatus:
 
 def list_vpns(state_dir: Path = DEFAULT_STATE_DIR) -> list[VpnStatus]:
     """The VPNs managed on this host."""
+    try:
+        return _list_vpns(state_dir)
+    except Exception:
+        _log.exception('Cannot list the VPNs')
+        raise
+
+
+def up(config: VpnConfig, state_dir: Path = DEFAULT_STATE_DIR) -> None:
+    """Create the VPN's namespace and start its tunnel. The tunnel is up once it connects:
+    see list_vpns()."""
+    try:
+        _up(config, state_dir)
+    except Exception:
+        _log.exception('VPN %s: cannot bring it up', config.name, extra={'vpn': config.name})
+        raise
+    _log.info('VPN %s: up, %s tunnel started', config.name, config.type,
+              extra={'vpn': config.name})
+
+
+def down(name: str, state_dir: Path = DEFAULT_STATE_DIR) -> None:
+    """Stop the VPN's tunnel and delete its namespace, its interface and its directory."""
+    try:
+        validate_name(name)
+        found = _stop(name, state_dir)
+    except Exception:
+        _log.exception('VPN %s: cannot take it down', name, extra={'vpn': name})
+        raise
+    _log.info('VPN %s: down' if found else 'VPN %s: down already', name, extra={'vpn': name})
+
+
+def reconcile(configs: list[VpnConfig], state_dir: Path = DEFAULT_STATE_DIR) -> None:
+    """Make the VPNs on this host the ones in configs: bring up those that are missing or whose
+    tunnel stopped, restart those whose configuration changed, take down the others."""
+    name = None
+    try:
+        wanted = {config.name: config for config in configs}
+        if len(wanted) != len(configs):
+            raise VpnError('Two VPNs have the same name')
+        current = {status.name: status for status in _list_vpns(state_dir)}
+
+        for name in sorted(current.keys() - wanted.keys()):
+            _stop(name, state_dir)
+            _log.info('VPN %s: down, no longer configured', name, extra={'vpn': name})
+
+        for name, config in wanted.items():
+            status = current.get(name)
+            if status is None:
+                reason, level = 'it was not up', logging.INFO
+            elif not status.running:
+                reason, level = f'its {status.type} tunnel had stopped', logging.WARNING
+            else:
+                vpn_type = get_vpn_type(config.type)
+                fingerprint_file = state_dir / name / _FINGERPRINT_FILE
+                if fingerprint_file.is_file() and fingerprint_file.read_text() == _fingerprint(
+                        vpn_type.name, vpn_type.render(config, state_dir / name)):
+                    continue
+                reason, level = 'its configuration changed', logging.INFO
+            _stop(name, state_dir)
+            _up(config, state_dir)
+            _log.log(level, 'VPN %s: up, %s tunnel started, since %s', name, config.type,
+                     reason, extra={'vpn': name})
+    except Exception:
+        if name is None:
+            _log.exception('Cannot reconcile the VPNs')
+        else:
+            _log.exception('VPN %s: cannot reconcile it', name, extra={'vpn': name})
+        raise
+
+
+def _list_vpns(state_dir: Path) -> list[VpnStatus]:
     namespaces = _namespaces()
     if not state_dir.is_dir():
         return []
@@ -52,9 +129,7 @@ def list_vpns(state_dir: Path = DEFAULT_STATE_DIR) -> list[VpnStatus]:
     return vpns
 
 
-def up(config: VpnConfig, state_dir: Path = DEFAULT_STATE_DIR) -> None:
-    """Create the VPN's namespace and start its tunnel. The tunnel is up once it connects:
-    see list_vpns()."""
+def _up(config: VpnConfig, state_dir: Path) -> None:
     if config.namespace in _namespaces():
         raise VpnError(f'VPN {config.name} is already up')
     ip = executable('ip')
@@ -63,7 +138,9 @@ def up(config: VpnConfig, state_dir: Path = DEFAULT_STATE_DIR) -> None:
     vpn_dir = state_dir / config.name
     files = vpn_type.render(config, vpn_dir)
     # Whatever a failed start or a crash left behind.
-    _stop(config.name, state_dir)
+    if _stop(config.name, state_dir):
+        _log.warning('VPN %s: removed what a failed start or a crash left behind',
+                     config.name, extra={'vpn': config.name})
 
     try:
         state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -88,43 +165,19 @@ def up(config: VpnConfig, state_dir: Path = DEFAULT_STATE_DIR) -> None:
         raise
 
 
-def down(name: str, state_dir: Path = DEFAULT_STATE_DIR) -> None:
-    """Stop the VPN's tunnel and delete its namespace, its interface and its directory."""
-    validate_name(name)
-    _stop(name, state_dir)
-
-
-def reconcile(configs: list[VpnConfig], state_dir: Path = DEFAULT_STATE_DIR) -> None:
-    """Make the VPNs on this host the ones in configs: bring up those that are missing or whose
-    tunnel stopped, restart those whose configuration changed, take down the others."""
-    wanted = {config.name: config for config in configs}
-    if len(wanted) != len(configs):
-        raise VpnError('Two VPNs have the same name')
-    current = {status.name: status for status in list_vpns(state_dir)}
-
-    for name in current.keys() - wanted.keys():
-        down(name, state_dir)
-
-    for name, config in wanted.items():
-        status = current.get(name)
-        if status is not None and status.running:
-            vpn_type = get_vpn_type(config.type)
-            fingerprint_file = state_dir / name / _FINGERPRINT_FILE
-            if fingerprint_file.is_file() and fingerprint_file.read_text() == _fingerprint(
-                    vpn_type.name, vpn_type.render(config, state_dir / name)):
-                continue
-        down(name, state_dir)
-        up(config, state_dir)
-
-
-def _stop(name: str, state_dir: Path) -> None:
+def _stop(name: str, state_dir: Path) -> bool:
+    """Stop the VPN's tunnel, delete its namespace and its directory; whether there was
+    anything."""
     vpn_dir = state_dir / name
-    if vpn_dir.is_dir():
+    found = vpn_dir.is_dir()
+    if found:
         _recorded_type(vpn_dir).stop(vpn_dir)
     namespace = NAMESPACE_PREFIX + name
     if namespace in _namespaces():
+        found = True
         run([executable('ip'), 'netns', 'delete', namespace])
     shutil.rmtree(vpn_dir, ignore_errors=True)
+    return found
 
 
 def _recorded_type(vpn_dir: Path) -> VpnType:
