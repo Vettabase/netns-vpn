@@ -1,12 +1,24 @@
 # netns-vpn
 
-Runs VPN tunnels each in its own Linux network namespace, `vpn-<name>`, and calls Python
-functions through them. The host's routes, addresses and firewall are never changed: only the
-tunnel's network interface is in the VPN's namespace, where every destination goes through it.
-Traffic for one VPN never goes through another.
+netns-vpn allows you to run several VPNs, it sets up a tunnel in a Linux network namespace,
+and it calls Python functions through the desired tunnel. The namespaces are named `vpn-<name>`.
+The host's routes, addresses and firewall are never changed, and they are used for the connections
+that don't run through netns-vpn.
 
-Each VPN has a type, which runs its tunnel: its software, settings, files, checks and limits
-are the type's alone. The package core knows nothing of any VPN software.
+Traffic for one VPN never goes through another, or through the host's network configuration.
+
+Each VPN has a type, which runs its tunnel: its software (such as OpenVPN), settings, files,
+checks and limits belong to the type alone. The package core knows nothing of any VPN software.
+
+## The Problem It Solves
+
+netns-vpn solves the problem of having several VPNs whose configuration you can't completely
+trust, each of which must be used for some connections but not for others. No VPN will be able
+to route traffic it shouldn't route, and incompatibilities between VPNs won't matter.
+
+netns-vpn was created as part of [VettaCloud](https://vettacloud.com), a metacloud platform
+specialised in databases. netns-vpn allows VettaCloud to route connections to the various
+cloud profiles via different VPNs.
 
 ## Requirements
 
@@ -71,7 +83,7 @@ Requirements:
 
 Limits: a tun device only, and no one-time code.
 
-## Adding a VPN type
+## Adding a VPN Type
 
 A VPN type is a subclass of `VpnType` in its own module under `netns_vpn/vpn_types/`,
 registered in `VPN_TYPES`. It validates its settings and files, renders the files it needs in
