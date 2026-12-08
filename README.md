@@ -56,10 +56,6 @@ down('lab')           # take one VPN down
 reconcile([lab])
 ```
 
-`VpnConfig` takes the VPN's name, its type, one of `VPN_TYPES`, and the type's settings, as
-strings, and files, as bytes, by file name. The type refuses settings and files it does not
-know.
-
 ### Calling Through a VPN
 
 ```python
@@ -70,12 +66,31 @@ from netns_vpn import call_in_vpn
 version = call_in_vpn('lab', fetch_version, '10.0.0.1', port=443, timeout=30)
 ```
 
-## Logging
+## Configuration
+
+### VPNs
+
+One `VpnConfig` per VPN: `name`, which names the namespace `vpn-<name>`; `type`, one of
+`VPN_TYPES`; the type's `settings`, as strings, and `files`, as bytes, by file name, listed under
+[VPN Types](#vpn-types). The type refuses settings and files it does not know. Every function
+takes `state_dir`, where the VPNs' files are kept: `/run/netns-vpn` by default.
+
+### Logging
 
 netns-vpn logs to the `netns_vpn` logger: what `up()`, `down()` and `reconcile()` change, at
 `INFO`; what they find broken and repair, at `WARNING`; failures, `call_in_vpn()`'s own included,
 at `ERROR`, with the exception. A record about one VPN has its name as `vpn`. netns-vpn adds no
-handler: the application chooses where the records go and from which level.
+handler: the application chooses where the records go and from which level, for example:
+
+```python
+import logging
+from logging.handlers import RotatingFileHandler
+
+logger = logging.getLogger('netns_vpn')
+logger.addHandler(RotatingFileHandler('/var/log/netns-vpn.err',
+                                      maxBytes=10_485_760, backupCount=10))
+logger.setLevel(logging.WARNING)  # warnings and errors; INFO adds the changes
+```
 
 ## Limitations
 
