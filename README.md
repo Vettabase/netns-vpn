@@ -70,26 +70,30 @@ version = call_in_vpn('lab', fetch_version, '10.0.0.1', port=443, timeout=30)
 
 ### VPNs
 
-One `VpnConfig` per VPN: `name`, which names the namespace `vpn-<name>`; `type`, one of
-`VPN_TYPES`; the type's `settings`, as strings, and `files`, as bytes, by file name, listed under
-[VPN Types](#vpn-types). The type refuses settings and files it does not know. Every function
-takes `state_dir`, where the VPNs' files are kept: `/run/netns-vpn` by default.
+Each VPN's configuration file has a `[vpn]` group, beside the type's files:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `type` | Required | The VPN type, one of `VPN_TYPES`. |
+| Others | | The type's settings, listed under [VPN Types](#vpn-types). |
 
 ### Logging
 
-netns-vpn logs to the `netns_vpn` logger: what `up()`, `down()` and `reconcile()` change, at
-`INFO`; what they find broken and repair, at `WARNING`; failures, `call_in_vpn()`'s own included,
-at `ERROR`, with the exception. A record about one VPN has its name as `vpn`. netns-vpn adds no
-handler: the application chooses where the records go and from which level, for example:
+The `[log]` group:
 
-```python
-import logging
-from logging.handlers import RotatingFileHandler
+| Option | Default | Meaning |
+|---|---|---|
+| `file` | `log/netns-vpn.err` | Log file, one JSON object per line. |
+| `level` | `NOTE` | Minimum level: `NOTE` < `WARNING` < `ERROR`. |
+| `max_bytes` | `10485760` | Size at which the file is rotated. |
+| `backup_count` | `10` | Old files kept: `netns-vpn-err.00001`, `.00002`... |
 
-logger = logging.getLogger('netns_vpn')
-logger.addHandler(RotatingFileHandler('/var/log/netns-vpn.err',
-                                      maxBytes=10_485_760, backupCount=10))
-logger.setLevel(logging.WARNING)  # warnings and errors; INFO adds the changes
+To log only warnings and errors, to a custom path:
+
+```ini
+[log]
+file = /var/log/netns-vpn.err
+level = WARNING
 ```
 
 ## Limitations
