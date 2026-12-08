@@ -9,7 +9,7 @@ Traffic for one VPN never goes through another, and never follows the host's rou
 only the tunnel's own connection to its VPN server uses the host's network.
 
 Each VPN has a type, which runs its tunnel: its software (such as OpenVPN), settings, files,
-checks and limits belong to the type alone. The package core knows nothing of any VPN software.
+checks and limitations belong to the type alone. The package core knows nothing of any VPN software.
 
 ## The Problem It Solves
 
@@ -31,16 +31,6 @@ cloud profiles via different VPNs.
 Each VPN type adds its own, needed only when a VPN of that type is brought up.
 
 ## Use
-
-### Calling Through a VPN
-
-```python
-from netns_vpn import call_in_vpn
-
-# fetch_version must be defined at the top level of an importable module. The positional and
-# keyword arguments after it are its own; timeout is call_in_vpn's, in seconds.
-version = call_in_vpn('lab', fetch_version, '10.0.0.1', port=443, timeout=30)
-```
 
 ### Managing VPNs
 
@@ -70,7 +60,17 @@ reconcile([lab])
 strings, and files, as bytes, by file name. The type refuses settings and files it does not
 know.
 
-## Limits
+### Calling Through a VPN
+
+```python
+from netns_vpn import call_in_vpn
+
+# fetch_version must be defined at the top level of an importable module. The positional and
+# keyword arguments after it are its own; timeout is call_in_vpn's, in seconds.
+version = call_in_vpn('lab', fetch_version, '10.0.0.1', port=443, timeout=30)
+```
+
+## Limitations
 
 The namespace has no route to the internet and cannot reach the host's DNS resolver, so
 calls through a VPN use IP addresses, not names.
@@ -100,7 +100,7 @@ Requirements:
 - OpenVPN 2.6 or later. Before bringing a VPN up, the type runs its `install.sh`, which
   installs it with apt-get when it is missing or older, and does nothing otherwise.
 
-Limits: a tun device only, and no one-time code.
+Limitations: a tun device only, and no one-time code.
 
 ## Adding a VPN Type
 
@@ -113,14 +113,15 @@ into the namespace, sets its addresses and routes everything through it.
 ## Tests
 
 `setup.sh` creates `.venv`, with this package installed from the checkout and pytest. The live
-suite tests the one VPN up on the host: running and connected, reaching
-`NETNS_VPN_TEST_TARGET`, a host behind it that answers ping, while the host's own connections
-bypass it, and reconnecting after its connection is broken with its type's signal. Run it as
-root:
+suite tests every VPN up on the host, which must be exactly the ones named in
+`NETNS_VPN_TEST_TARGETS`, each with a host behind it that answers ping. Each VPN must be
+running and connected and reach its target, while the host's own connections bypass it; it must
+be separate from the other VPNs; and it must reconnect after its connection is broken with its
+type's signal, leaving the other VPNs untouched. Run it as root:
 
 ```sh
 ./setup.sh
-NETNS_VPN_TEST_TARGET=<address> tests/run_all.sh -s
+NETNS_VPN_TEST_TARGETS='<vpn name>=<address>,...' tests/run_all.sh -s
 ```
 
 ## License
