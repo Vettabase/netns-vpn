@@ -96,11 +96,6 @@ file = /var/log/netns-vpn.err
 level = WARNING
 ```
 
-## Limitations
-
-The namespace has no route to the internet and cannot reach the host's DNS resolver, so
-calls through a VPN use IP addresses, not names.
-
 ## VPN Types
 
 ### openvpn
@@ -135,6 +130,11 @@ registered in `VPN_TYPES`. It validates its settings and files, renders the file
 the VPN's directory, installs its software, and starts, checks and stops the tunnel. Once the
 tunnel has its addresses, it calls `netns_vpn.interface.attach()`, which moves the interface
 into the namespace, sets its addresses and routes everything through it.
+
+## Limitations
+
+The namespace has no route to the internet and cannot reach the host's DNS resolver, so
+calls through a VPN use IP addresses, not names.
 
 ## Tests
 
