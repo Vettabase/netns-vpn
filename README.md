@@ -1,21 +1,20 @@
 # netns-vpn
 
-Runs OpenVPN tunnels each in its own Linux network namespace, `vpn-<name>`, and calls Python
-functions through them. The host's routes, addresses and firewall are never changed: OpenVPN
-runs in the host's namespace and only its tun device is moved into the VPN's namespace, where
-every destination goes through it. Traffic for one VPN never goes through another.
+Runs VPN tunnels each in its own Linux network namespace, `vpn-<name>`, and calls Python
+functions through them. The host's routes, addresses and firewall are never changed: only the
+tunnel's network interface is in the VPN's namespace, where every destination goes through it.
+Traffic for one VPN never goes through another.
 
-The `.ovpn` file is treated as untrusted: only the directives that describe the connection are
-kept, and nothing in it can run a command.
+Each VPN has a type, which runs its tunnel: its software, settings, files, checks and limits
+are the type's alone. The package core knows nothing of any VPN software.
 
 ## Requirements
 
-- Linux, run as root (`CAP_NET_ADMIN`, `CAP_SYS_ADMIN`), with `/dev/net/tun`.
+- Linux, run as root (`CAP_NET_ADMIN`, `CAP_SYS_ADMIN`).
 - Python 3.12 or later.
 - iproute2 (`ip`).
-- OpenVPN 2.6 or later. Before bringing a VPN up, the package runs `openvpn-install.sh`, which
-  installs it with apt-get when it is missing or older, and does nothing otherwise.
-- OpenVPN VPNs with a tun device, which need no one-time code.
+
+Each VPN type adds its own, needed only when a VPN of that type is brought up.
 
 ## Use
 
@@ -23,8 +22,9 @@ kept, and nothing in it can run a command.
 from netns_vpn import VpnConfig, call_in_vpn, list_vpns, reconcile
 
 reconcile([
-    VpnConfig(name='lab', ovpn=open('lab.ovpn').read(),
-              username='user', password='secret', key_passphrase='passphrase'),
+    VpnConfig(name='lab', type='openvpn',
+              settings={'username': 'user', 'password': 'secret'},
+              files={'lab.ovpn': open('lab.ovpn', 'rb').read()}),
 ])
 print(list_vpns())
 
@@ -32,18 +32,52 @@ print(list_vpns())
 version = call_in_vpn('lab', fetch_version, 'https://10.0.0.1', timeout=30)
 ```
 
-`VpnConfig` also takes `ping_restart`: the seconds without a packet from the server after
-which OpenVPN reconnects, 60 by default, replacing whatever the server pushes.
-After an authentication failure, OpenVPN tries again, waiting at most 60 seconds between
-attempts.
+`VpnConfig` takes the VPN's name, its type, one of `VPN_TYPES`, and the type's settings, as
+strings, and files, as bytes, by file name. The type refuses settings and files it does not
+know.
 
 `up()` and `down()` act on one VPN. `reconcile()` brings up the VPNs passed that are missing,
-whose OpenVPN stopped or whose configuration changed, and takes down the others.
+whose tunnel stopped or whose configuration changed, and takes down the others.
 
 ## Limits
 
 The namespace has no route to the internet and cannot reach the host's DNS resolver, so
 calls through a VPN use IP addresses, not names.
+
+## VPN types
+
+### openvpn
+
+OpenVPN runs in the host's namespace; only its tun device is moved into the VPN's namespace.
+
+Settings:
+
+- `username` and `password`, together, when the VPN asks for them.
+- `key_passphrase`, when the private key is protected by one.
+- `ping_restart`: the seconds without a packet from the server after which OpenVPN
+  reconnects, 60 by default, replacing whatever the server pushes.
+
+Files: exactly one `.ovpn` file, and the files it names by path.
+
+The `.ovpn` file is treated as untrusted: only the directives that describe the connection are
+kept, and nothing in it can run a command. After an authentication failure, OpenVPN tries
+again, waiting at most 60 seconds between attempts.
+
+Requirements:
+
+- `/dev/net/tun`.
+- OpenVPN 2.6 or later. Before bringing a VPN up, the type runs its `install.sh`, which
+  installs it with apt-get when it is missing or older, and does nothing otherwise.
+
+Limits: a tun device only, and no one-time code.
+
+## Adding a VPN type
+
+A VPN type is a subclass of `VpnType` in its own module under `netns_vpn/vpn_types/`,
+registered in `VPN_TYPES`. It validates its settings and files, renders the files it needs in
+the VPN's directory, installs its software, and starts, checks and stops the tunnel. Once the
+tunnel has its addresses, it calls `netns_vpn.interface.attach()`, which moves the interface
+into the namespace, sets its addresses and routes everything through it.
 
 ## License
 

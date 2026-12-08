@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""The openvpn VPN type: OpenVPN runs in the host's namespace, and only its tun device is moved
+into the VPN's namespace, by the package's own up hook.
+
+Settings: username and password, together; key_passphrase; ping_restart, the seconds without a
+packet from the server after which OpenVPN reconnects, 60 unless given.
+Files: exactly one .ovpn file, supplied by the provider, and the files it names by path.
+"""
+
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from ..._system import executable, run
+from ...config import VpnConfig
+from ...errors import VpnError
+from .. import VpnType
+from ._config import parse_settings, render
+
+_CONFIG_FILE = 'openvpn.conf'
+_PID_FILE = 'openvpn.pid'
+_LOG_FILE = 'openvpn.log'
+
+_STOP_TIMEOUT = 10
+
+
+class OpenVpn(VpnType):
+    name = 'openvpn'
+
+    def validate(self, config: VpnConfig) -> None:
+        parse_settings(config)
+
+    def render(self, config: VpnConfig, vpn_dir: Path) -> dict[str, bytes]:
+        text, files = render(
+            config,
+            vpn_dir=vpn_dir,
+            up_command=[sys.executable, '-I', '-m', f'{__name__}._hook', config.namespace,
+                        executable('ip')],
+            pid_file=vpn_dir / _PID_FILE,
+            log_file=vpn_dir / _LOG_FILE,
+        )
+        return {**files, _CONFIG_FILE: text.encode()}
+
+    def install(self) -> None:
+        """Install OpenVPN when it is missing or too old."""
+        script = Path(__file__).with_name('install.sh')
+        result = subprocess.run([executable('bash'), str(script)], capture_output=True,
+                                text=True)
+        if result.returncode:
+            raise VpnError(f'Cannot install OpenVPN: {result.stderr.strip()}')
+
+    def start(self, vpn_dir: Path, namespace: str) -> None:
+        # With 'daemon' in the configuration, OpenVPN returns once it has read it.
+        run([executable('openvpn'), '--config', str(vpn_dir / _CONFIG_FILE)])
+
+    def running(self, vpn_dir: Path) -> bool:
+        return _pid(vpn_dir) is not None
+
+    def stop(self, vpn_dir: Path) -> None:
+        pid = _pid(vpn_dir)
+        if pid is None:
+            return
+        os.kill(pid, signal.SIGTERM)
+        deadline = time.monotonic() + _STOP_TIMEOUT
+        while _pid(vpn_dir) == pid and time.monotonic() < deadline:
+            time.sleep(0.1)
+        if _pid(vpn_dir) == pid:
+            os.kill(pid, signal.SIGKILL)
+
+
+def _pid(vpn_dir: Path) -> int | None:
+    """The PID of the OpenVPN running this VPN's configuration, if it runs."""
+    try:
+        pid = int((vpn_dir / _PID_FILE).read_text().strip())
+        cmdline = Path(f'/proc/{pid}/cmdline').read_bytes().split(b'\0')
+    except (OSError, ValueError):
+        return None
+    if str(vpn_dir / _CONFIG_FILE).encode() not in cmdline:
+        return None
+    return pid

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# openvpn-install.sh - Install OpenVPN 2.6 or later, which netns_vpn runs VPNs with.
+# install.sh - Install OpenVPN 2.6 or later, which netns_vpn's openvpn VPN type runs.
 #
-# Run by netns_vpn, as root, before it brings up a VPN. Idempotent: when an
-# openvpn of a suitable version is present, nothing is done, and the package
-# index is refreshed only when something has to be installed.
+# Run by netns_vpn, as root, before it brings up a VPN of the openvpn type.
+# Idempotent: when an openvpn of a suitable version is present, nothing is
+# done, and the package index is refreshed only when something has to be
+# installed.
 
 set -euo pipefail
 
