@@ -66,6 +66,16 @@ from netns_vpn import call_in_vpn
 version = call_in_vpn('lab', fetch_version, '10.0.0.1', port=443, timeout=30)
 ```
 
+### Connecting Through a VPN
+
+```python
+from netns_vpn import connect_in_vpn
+
+# A TCP socket connected to 10.0.0.5:22 through the VPN, used in this process: for example,
+# as the sock of an SSH client. timeout bounds the connect, in seconds.
+sock = connect_in_vpn('lab', '10.0.0.5', 22, timeout=10)
+```
+
 ## Configuration
 
 ### VPNs
