@@ -7,4 +7,4 @@ license = "AGPL-3.0-only"
 maturity = "stable"
 
 [links]
-source = "https://github.com/Vettabase/netns-vpn"
+source = "https://github.com/Vettabase/vpn-bagpipe"
