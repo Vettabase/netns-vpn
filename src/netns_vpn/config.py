@@ -44,7 +44,7 @@ class VpnConfig:
     """A VPN, as the caller configures it.
 
     name: names the namespace, vpn-<name>.
-    type: the VPN type, which runs the tunnel: the id of a loaded plugin.
+    type: the VPN type, which runs the tunnel: the id of a loaded VPN plugin.
     settings: the type's settings, by name.
     files: the type's files, keyed by file name.
     """
@@ -64,7 +64,7 @@ class VpnConfig:
                 raise VpnConfigError(f'VPN {self.name}: invalid file name {file_name!r}')
             if not isinstance(content, bytes):
                 raise VpnConfigError(f'VPN {self.name}: {file_name} is not bytes')
-        # Imported here: the plugins import this module.
+        # Imported here: the VPN plugins import this module.
         from .plugins import get_vpn_type
         get_vpn_type(self.type).validate(self)
 

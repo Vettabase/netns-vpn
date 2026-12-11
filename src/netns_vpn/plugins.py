@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""VPN plugins: each implements one VPN type, whose name is the plugin's id.
+"""VPN plugins: each implements one VPN type, whose name is the VPN plugin's id.
 
-A plugin is a directory under plugin/vpn/, versioned with the package, or under
+A VPN plugin is a directory under plugin/vpn/, versioned with the package, or under
 plugin/vpn/gitignored/, which is not. The directory is a Python package whose VPN_TYPE is an
 instance of VpnType, and it holds plugin.toml, the plugin's metadata.
 
-The first time plugins are used, the ones CONFIG_FILE lists in [plugins] load are loaded, or
-every plugin found when it lists none. Afterwards, plugins are loaded, unloaded and listed at
-runtime, in this process.
+The first time VPN plugins are used, the ones CONFIG_FILE lists in [plugins] load are loaded,
+or every VPN plugin found when it lists none. Afterwards, VPN plugins are loaded, unloaded and
+listed at runtime, in this process.
 
-While a plugin is being unloaded, VPNs of its type are not brought up; once those being brought
-up are, every VPN of its type is taken down, and then the plugin is unloaded.
+While a VPN plugin is being unloaded, VPNs of its type are not brought up; once those being
+brought up are, every VPN of its type is taken down, and then the VPN plugin is unloaded.
 
 A plugin's code runs as root, so it is loaded only when the package's directory, the plugin
 directories and everything in the plugin are owned by root or by the user running this process,
@@ -58,8 +58,8 @@ _log = logging.getLogger(__name__)
 class PluginInfo:
     """A plugin's metadata, from its plugin.toml, where only id is required.
 
-    id: unique, and the name of the VPN type the plugin implements. Best started with the name
-        of the organisation that writes it: <organisation>.<name>.
+    id: unique among plugins; a VPN plugin's id names the VPN type it implements. Best started
+        with the name of the organisation that writes it: <organisation>.<name>.
     name, description, version, author: free text.
     license: an SPDX license expression.
     maturity: one of MATURITIES.
@@ -80,7 +80,7 @@ class PluginInfo:
 
 @dataclass(frozen=True)
 class PluginStatus:
-    """info: the plugin's metadata. loaded: its VPN type can be used in this process."""
+    """info: the VPN plugin's metadata. loaded: its VPN type can be used in this process."""
 
     info: PluginInfo
     loaded: bool
@@ -100,19 +100,19 @@ class _Loaded:
 
 
 _lock = threading.RLock()
-# Notified when a plugin stops being used to bring a VPN up, or stops being unloaded.
+# Notified when a VPN plugin stops being used to bring a VPN up, or stops being unloaded.
 _changed = threading.Condition(_lock)
 _loaded: dict[str, _Loaded] = {}
 _started = False
-# The plugins being unloaded.
+# The VPN plugins being unloaded.
 _unloading: set[str] = set()
-# For each plugin, how many VPNs of its type are being brought up.
+# For each VPN plugin, how many VPNs of its type are being brought up.
 _bringing_up: dict[str, int] = {}
 
 
 def list_plugins() -> list[PluginStatus]:
-    """The plugins found, and those loaded whose directory has since been removed. A loaded
-    plugin's metadata is the one read when it was loaded."""
+    """The VPN plugins found, and those loaded whose directory has since been removed. A loaded
+    VPN plugin's metadata is the one read when it was loaded."""
     try:
         with _lock:
             _start()
@@ -127,7 +127,7 @@ def list_plugins() -> list[PluginStatus]:
 
 
 def load_plugin(plugin_id: str) -> None:
-    """Load the plugin, unless it is loaded already."""
+    """Load the VPN plugin, unless it is loaded already."""
     try:
         with _lock:
             _start()
@@ -144,9 +144,9 @@ def load_plugin(plugin_id: str) -> None:
 
 
 def unload_plugin(plugin_id: str, state_dir: Path = DEFAULT_STATE_DIR) -> None:
-    """Unload the plugin, unless it is not loaded. From now on, VPNs of its type are not brought
-    up; once those being brought up are, every VPN of its type with a directory under state_dir
-    is taken down, and the plugin is unloaded."""
+    """Unload the VPN plugin, unless it is not loaded. From now on, VPNs of its type are not
+    brought up; once those being brought up are, every VPN of its type with a directory under
+    state_dir is taken down, and the VPN plugin is unloaded."""
     try:
         with _lock:
             _start()
@@ -179,9 +179,9 @@ def unload_plugin(plugin_id: str, state_dir: Path = DEFAULT_STATE_DIR) -> None:
 
 @contextmanager
 def vpn_type_to_bring_up(plugin_id: str) -> Iterator[VpnType | None]:
-    """The VPN type of a loaded plugin, to bring a VPN up within the block: the plugin is not
-    unloaded before the block ends. None while the plugin is being unloaded: the VPN is not to
-    be brought up."""
+    """The VPN type of a loaded VPN plugin, to bring a VPN up within the block: the VPN plugin is
+    not unloaded before the block ends. None while the VPN plugin is being unloaded: the VPN is
+    not to be brought up."""
     with _lock:
         if plugin_id in _unloading:
             vpn_type = None
@@ -200,7 +200,7 @@ def vpn_type_to_bring_up(plugin_id: str) -> Iterator[VpnType | None]:
 
 
 def get_vpn_type(plugin_id: str) -> VpnType:
-    """The VPN type of a loaded plugin."""
+    """The VPN type of a loaded VPN plugin."""
     with _lock:
         _start()
         loaded = _loaded.get(plugin_id)
@@ -211,8 +211,8 @@ def get_vpn_type(plugin_id: str) -> VpnType:
 
 
 def _start() -> None:
-    """Load the plugins CONFIG_FILE lists, or every plugin found, the first time plugins are
-    used."""
+    """Load the VPN plugins CONFIG_FILE lists, or every VPN plugin found, the first time VPN
+    plugins are used."""
     global _started
     if _started:
         return
@@ -240,7 +240,7 @@ def _configured() -> list[str] | None:
 
 
 def _discover() -> dict[str, _Found]:
-    """The plugins in the plugin directories, by id."""
+    """The VPN plugins in the VPN plugin directories, by id."""
     found: dict[str, _Found] = {}
     for parent, prefix in ((_PLUGIN_DIR, _MODULE_PREFIX),
                            (_PLUGIN_DIR / _GITIGNORED, f'{_MODULE_PREFIX}.{_GITIGNORED}')):
@@ -294,7 +294,7 @@ def _read_metadata(directory: Path) -> PluginInfo:
 def _load(plugin: _Found) -> None:
     plugin_id = plugin.info.id
     _check_trusted(plugin.info.directory)
-    # A plugin added since the last import is otherwise not seen.
+    # A VPN plugin added since the last import is otherwise not seen.
     importlib.invalidate_caches()
     try:
         module = importlib.import_module(plugin.module)

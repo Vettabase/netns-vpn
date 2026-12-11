@@ -12,9 +12,9 @@ The VPNs up, as list_vpns() reports them, must be exactly the VPNs named there. 
   host, and the host's route to the target does not use one;
 - it is separate from the other VPNs: none of its tunnel's addresses is in another VPN's
   namespace;
-- after its connection is broken with its plugin's testing.break_connection(), which makes the
-  tunnel drop it and reconnect, it comes back: a new tunnel interface, connected, reaching the target again, while the other VPNs'
-  tunnel interfaces are untouched.
+- after its connection is broken with its VPN plugin's testing.break_connection(), which makes
+  the tunnel drop it and reconnect, it comes back: a new tunnel interface, connected, reaching the
+  target again, while the other VPNs' tunnel interfaces are untouched.
 
 The only change the test makes is those broken connections, which the VPNs re-establish by
 themselves, one VPN at a time. The longest wait is for each reconnection: at most
@@ -111,7 +111,7 @@ def _others(name: str) -> list[str]:
 
 
 def _break_connection(vpn_type: str):
-    """The function of the VPN type's plugin that breaks a VPN's connection."""
+    """The function of the VPN type's VPN plugin that breaks a VPN's connection."""
     module = f'{type(get_vpn_type(vpn_type)).__module__}.testing'
     try:
         return importlib.import_module(module).break_connection

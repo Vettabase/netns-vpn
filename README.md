@@ -8,8 +8,8 @@ changed, and they are used for the connections that don't run through netns-vpn.
 Traffic for one VPN never goes through another, and never follows the host's routes;
 only the tunnel's own connection to its VPN server uses the host's network.
 
-Each VPN has a type, implemented by a plugin, which runs its tunnel: its software (such as
-OpenVPN), settings, files, checks and limitations belong to the plugin alone. The package core
+Each VPN has a type, implemented by a VPN plugin, which runs its tunnel: its software (such as
+OpenVPN), settings, files, checks and limitations belong to the VPN plugin alone. The package core
 knows nothing of any VPN software.
 
 ## The Problem It Solves
@@ -29,7 +29,7 @@ cloud profiles via different VPNs.
 - Python 3.12 or later.
 - iproute2 (`ip`).
 
-Each plugin adds its own, needed only when a VPN of its type is brought up.
+Each VPN plugin adds its own, needed only when a VPN of its type is brought up.
 
 ## Use
 
@@ -53,7 +53,7 @@ reconcile([lab])
 reconcile(load_vpn_configs())
 ```
 
-### Managing Plugins
+### Managing VPN Plugins
 
 ```python
 from netns_vpn import list_plugins, load_plugin, unload_plugin
@@ -64,9 +64,9 @@ unload_plugin('vettabase.openvpn')          # takes down the VPNs of its type fi
 load_plugin('vettabase.openvpn')
 ```
 
-Plugins are loaded and unloaded in the calling process only. While a plugin is being unloaded,
-`up()` and `reconcile()` skip the VPNs of its type; once those already being brought up are up,
-every VPN of its type is taken down and the plugin is unloaded.
+VPN plugins are loaded and unloaded in the calling process only. While a VPN plugin is being
+unloaded, `up()` and `reconcile()` skip the VPNs of its type; once those already being brought
+up are up, every VPN of its type is taken down and the VPN plugin is unloaded.
 
 ### Calling Through a VPN
 
@@ -95,7 +95,7 @@ netns-vpn reads:
 - `/etc/netns-vpn/netns-vpn.cnf`: the `[plugins]` and `[log]` groups. Without the file, a
   group or an option, the defaults apply; any other group or option is refused.
 - `/etc/netns-vpn/vpn/`, read by `load_vpn_configs()`: one directory per VPN, named after the
-  VPN, holding its configuration file, `vpn.cnf`, and the plugin's files. Everything in it must
+  VPN, holding its configuration file, `vpn.cnf`, and the VPN plugin's files. Everything in it must
   be owned by root and closed to group and others, and nothing in it may be a symbolic link.
 
 ### VPNs
@@ -105,16 +105,16 @@ type's files:
 
 | Option | Default | Meaning |
 |---|---|---|
-| `type` | Required | The VPN type: a loaded plugin's id. |
-| Others | | The plugin's settings, listed in its README. |
+| `type` | Required | The VPN type: a loaded VPN plugin's id. |
+| Others | | The VPN plugin's settings, listed in its README. |
 
-### Plugins
+### VPN Plugins
 
 The `[plugins]` group:
 
 | Option | Default | Meaning |
 |---|---|---|
-| `load` | Every plugin found | The ids of the plugins loaded on first use, comma-separated. |
+| `load` | Every VPN plugin found | The ids of the VPN plugins loaded on first use, comma-separated. |
 
 ```ini
 [plugins]
@@ -142,17 +142,17 @@ file = /var/log/netns-vpn.err
 level = WARNING
 ```
 
-## Plugins
+## VPN Plugins
 
-Each plugin implements one VPN type, named by the plugin's id. Bundled:
+Each VPN plugin implements one VPN type, named by the VPN plugin's id. Bundled:
 
 | Id | VPN software |
 |---|---|
 | [`vettabase.openvpn`](src/netns_vpn/plugin/vpn/openvpn/README.md) | OpenVPN |
 
-### Writing a Plugin
+### Writing a VPN Plugin
 
-A plugin is a directory, named as a Python package, in `src/netns_vpn/plugin/vpn/`, which is
+A VPN plugin is a directory, named as a Python package, in `src/netns_vpn/plugin/vpn/`, which is
 versioned, or in `src/netns_vpn/plugin/vpn/gitignored/`, which is not and is left out of built
 packages. It holds:
 
@@ -181,9 +181,9 @@ packages. It holds:
   reconnect, for the live tests.
 - `README.md`: its settings, files, requirements and limitations.
 
-A plugin's code runs as root: it is loaded only when the package's directory, the plugin
-directories and everything in the plugin are owned by root or by the user running netns-vpn,
-writable by no one else, and not symbolic links.
+A VPN plugin's code runs as root: it is loaded only when the package's directory, the VPN
+plugin directories and everything in the VPN plugin are owned by root or by the user running
+netns-vpn, writable by no one else, and not symbolic links.
 
 ## Limitations
 
@@ -197,14 +197,14 @@ suite tests every VPN up on the host, which must be exactly the ones named in
 `NETNS_VPN_TEST_TARGETS`, each with a host behind it that answers ping. Each VPN must be
 running and connected and reach its target, while the host's own connections bypass it; it must
 be separate from the other VPNs; and it must reconnect after its connection is broken by its
-plugin's `testing.break_connection()`, leaving the other VPNs untouched. Run it as root:
+VPN plugin's `testing.break_connection()`, leaving the other VPNs untouched. Run it as root:
 
 ```sh
 ./setup.sh
 NETNS_VPN_TEST_TARGETS='<vpn name>=<address>,...' tests/run_all.sh -s
 ```
 
-The configuration file, VPN directory and plugin suites need no VPN, and write only in pytest's
+The configuration file, VPN directory and VPN plugin suites need no VPN, and write only in pytest's
 temporary directories; every suite reads its configuration file from there, never from
 `/etc/netns-vpn`. Run them as root:
 

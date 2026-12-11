@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Plugins: their metadata, the checks a plugin's files must pass, and loading and unloading at
-runtime, while VPNs of the plugin's type are being brought up or have a directory.
+"""VPN plugins: their metadata, the checks a VPN plugin's files must pass, and loading and
+unloading at runtime, while VPNs of the VPN plugin's type are being brought up or have a
+directory.
 
-The state directory and the plugin directories the tests build are in each test's tmp_path; the
+The state directory and the VPN plugin directories the tests build are in each test's tmp_path; the
 only command run is `ip netns list`, which reads. Nothing else is written, and no VPN of the
 host is touched. Run as root: a test changes a file's owner.
 
@@ -122,11 +123,11 @@ def test_metadata_refused(tmp_path, toml):
         plugins._read_metadata(_plugin_dir(tmp_path, toml))
 
 
-# The checks before a plugin's code is loaded
+# The checks before a VPN plugin's code is loaded
 
 @pytest.fixture
 def trusted_plugin(tmp_path) -> Path:
-    """A plugin directory that passes the checks: a subdirectory, files, nothing writable by
+    """A VPN plugin directory that passes the checks: a subdirectory, files, nothing writable by
     group or others."""
     directory = tmp_path / 'example'
     (directory / 'sub').mkdir(parents=True)
@@ -234,7 +235,7 @@ def test_unloading_waits_for_vpns_being_brought_up_and_skips_new_ones(tmp_path):
 
 
 def test_unloading_takes_down_the_vpns_of_its_type(tmp_path):
-    """Two VPN directories, with no namespace and no tunnel: one of the plugin's type, taken
+    """Two VPN directories, with no namespace and no tunnel: one of the VPN plugin's type, taken
     down, and one of another type, kept."""
     name = f'test-{uuid.uuid4().hex[:12]}'
     assert f'vpn-{name}' not in _namespaces(), f'vpn-{name} must not exist'

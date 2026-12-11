@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The interface of a VPN type: one kind of tunnel, with its own software, settings, files and
-checks, implemented by a plugin.
+checks, implemented by a VPN plugin.
 
 The core creates and deletes the namespaces, keeps each VPN's directory and calls the VPN's
 type for everything about its tunnel.

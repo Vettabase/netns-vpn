@@ -27,7 +27,7 @@ def _config_file_in_tmp(tmp_path, monkeypatch):
 
 @pytest.fixture
 def fresh_plugins():
-    """No plugin loaded, before and after the test: the next use loads them again, as the
+    """No VPN plugin loaded, before and after the test: the next use loads them again, as the
     configuration file then in place says."""
     def reset():
         with plugins._lock:

@@ -1,6 +1,6 @@
 # vettabase.openvpn
 
-The netns-vpn plugin for OpenVPN. A VPN's `type` is `vettabase.openvpn`.
+The netns-vpn VPN plugin for OpenVPN. A VPN's `type` is `vettabase.openvpn`.
 
 OpenVPN runs in the host's namespace; only its tun device is moved into the VPN's namespace.
 

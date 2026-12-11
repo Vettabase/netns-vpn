@@ -53,7 +53,7 @@ def list_vpns(state_dir: Path = DEFAULT_STATE_DIR) -> list[VpnStatus]:
 
 def up(config: VpnConfig, state_dir: Path = DEFAULT_STATE_DIR) -> None:
     """Create the VPN's namespace and start its tunnel. The tunnel is up once it connects:
-    see list_vpns(). Nothing is done while the plugin of the VPN's type is being unloaded."""
+    see list_vpns(). Nothing is done while the VPN plugin of the VPN's type is being unloaded."""
     try:
         with vpn_type_to_bring_up(config.type) as vpn_type:
             if vpn_type is None:
@@ -82,7 +82,7 @@ def down(name: str, state_dir: Path = DEFAULT_STATE_DIR) -> None:
 def reconcile(configs: list[VpnConfig], state_dir: Path = DEFAULT_STATE_DIR) -> None:
     """Make the VPNs on this host the ones in configs: bring up those that are missing or whose
     tunnel stopped, restart those whose configuration changed, take down the others. A VPN whose
-    type's plugin is being unloaded is left to the unloading, which takes it down."""
+    type's VPN plugin is being unloaded is left to the unloading, which takes it down."""
     name = None
     try:
         wanted = {config.name: config for config in configs}
@@ -189,8 +189,8 @@ def _stop(name: str, state_dir: Path) -> bool:
 
 
 def down_vpns_of_type(type_name: str, state_dir: Path) -> None:
-    """Take down every VPN of the type that has a directory under state_dir, as its plugin is
-    being unloaded."""
+    """Take down every VPN of the type that has a directory under state_dir, as its VPN plugin
+    is being unloaded."""
     if not state_dir.is_dir():
         return
     for vpn_dir in sorted(state_dir.iterdir()):
