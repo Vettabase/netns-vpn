@@ -33,6 +33,8 @@ def read_config_file() -> configparser.ConfigParser:
             raise VpnConfigError(f'{CONFIG_FILE}: unknown group [{group}]')
         unknown = set(parser[group]) - _OPTIONS[group]
         if unknown:
-            raise VpnConfigError(f'{CONFIG_FILE}: unknown [{group}] options: '
-                                 f'{", ".join(sorted(unknown))}')
+            raise VpnConfigError(
+                f'{CONFIG_FILE}: unknown [{group}] options: '
+                f'{", ".join(sorted(unknown))}'
+            )
     return parser

@@ -24,7 +24,9 @@ def main(argv: list[str]) -> None:
             try:
                 fd = os.open(f'/run/netns/{namespace}', os.O_RDONLY)
             except FileNotFoundError:
-                raise VpnError(f'{namespace} does not exist: the VPN is not up') from None
+                raise VpnError(
+                    f'{namespace} does not exist: the VPN is not up'
+                ) from None
             try:
                 os.setns(fd, os.CLONE_NEWNET)
             finally:
@@ -46,12 +48,20 @@ def main(argv: list[str]) -> None:
             # The result or the exception cannot be pickled: send what can be told of it.
             kind, value = outcome
             if kind == 'result':
-                outcome = ('failed', VpnCallError(
-                    f'The result of type {type(value).__name__} cannot be pickled'))
+                outcome = (
+                    'failed',
+                    VpnCallError(
+                        f'The result of type {type(value).__name__} cannot be pickled'
+                    ),
+                )
             else:
-                outcome = (kind, VpnCallError(''.join(traceback.format_exception(value))))
+                outcome = (
+                    kind,
+                    VpnCallError(''.join(traceback.format_exception(value))),
+                )
             data = pickle.dumps(outcome)
         result_file.write(data)
+
 
 if __name__ == '__main__':
     main(sys.argv)

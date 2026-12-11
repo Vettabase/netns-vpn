@@ -23,7 +23,8 @@ class VpnType(ABC):
     def render(self, config: VpnConfig, vpn_dir: Path) -> dict[str, bytes]:
         """The files to write in the VPN's directory, by path relative to it; all are written
         private to root. They are everything start() needs, and a change in them restarts the
-        VPN."""
+        VPN.
+        """
 
     @abstractmethod
     def install(self) -> None:
@@ -33,7 +34,8 @@ class VpnType(ABC):
     def start(self, vpn_dir: Path, namespace: str) -> None:
         """Start the tunnel from the files render() wrote. namespace exists, with only lo up;
         the tunnel's interface is attached to it with interface.attach() once the tunnel has its
-        addresses."""
+        addresses.
+        """
 
     @abstractmethod
     def running(self, vpn_dir: Path) -> bool:
@@ -42,4 +44,5 @@ class VpnType(ABC):
     @abstractmethod
     def stop(self, vpn_dir: Path) -> None:
         """Stop the tunnel started from vpn_dir, if any. The core then deletes the namespace,
-        and the interface with it, and the directory."""
+        and the interface with it, and the directory.
+        """

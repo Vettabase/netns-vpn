@@ -26,14 +26,21 @@ def _configure(text: str) -> None:
 
 def _handler() -> RotatingFileHandler:
     """The log file's handler; pytest adds its own capture handlers beside it."""
-    handlers = [handler for handler in logging.getLogger('netns_vpn').handlers
-                if isinstance(handler, RotatingFileHandler)]
+    handlers = [
+        handler
+        for handler in logging.getLogger('netns_vpn').handlers
+        if isinstance(handler, RotatingFileHandler)
+    ]
     assert len(handlers) == 1, f'One log file handler expected: {handlers}'
     return handlers[0]
 
 
 def _lines(path) -> list[dict]:
-    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+    return (
+        [json.loads(line) for line in path.read_text().splitlines()]
+        if path.exists()
+        else []
+    )
 
 
 def _log_one_of_each() -> None:
@@ -52,8 +59,9 @@ def test_log_defaults(tmp_path):
     assert not (tmp_path / 'log').exists(), 'Configuring the log wrote a file'
 
     _log_one_of_each()
-    assert [line['level'] for line in _lines(tmp_path / 'log' / 'netns-vpn.err')] == \
-        ['NOTE', 'WARNING', 'ERROR']
+    assert [
+        line['level'] for line in _lines(tmp_path / 'log' / 'netns-vpn.err')
+    ] == ['NOTE', 'WARNING', 'ERROR']
 
 
 def test_log_file_relative_to_config_file(tmp_path):
@@ -66,12 +74,15 @@ def test_log_file_absolute(tmp_path):
     assert _handler().baseFilename == str(tmp_path / 'elsewhere' / 'b.err')
 
 
-@pytest.mark.parametrize('level, written', [
-    ('NOTE', ['NOTE', 'WARNING', 'ERROR']),
-    ('WARNING', ['WARNING', 'ERROR']),
-    ('ERROR', ['ERROR']),
-    ('warning', ['WARNING', 'ERROR']),
-])
+@pytest.mark.parametrize(
+    'level, written',
+    [
+        ('NOTE', ['NOTE', 'WARNING', 'ERROR']),
+        ('WARNING', ['WARNING', 'ERROR']),
+        ('ERROR', ['ERROR']),
+        ('warning', ['WARNING', 'ERROR']),
+    ],
+)
 def test_log_level(tmp_path, level, written):
     _configure(f'[log]\nfile = x.err\nlevel = {level}\n')
     _log_one_of_each()
@@ -104,36 +115,46 @@ def test_log_rotation(tmp_path):
     logger = logging.getLogger('netns_vpn.test')
     for number in range(20):
         logger.warning('line %d', number)
-    assert sorted(path.name for path in tmp_path.iterdir() if path.name.startswith('x')) == \
-        ['x-err.00001', 'x-err.00002', 'x.err']
+    assert sorted(
+        path.name for path in tmp_path.iterdir() if path.name.startswith('x')
+    ) == ['x-err.00001', 'x-err.00002', 'x.err']
     newest_old = _lines(tmp_path / 'x-err.00001')
     current = _lines(tmp_path / 'x.err')
     assert current[-1]['message'] == 'line 19'
-    assert newest_old[-1]['message'] == f'line {int(current[0]["message"].split()[1]) - 1}'
+    assert (
+        newest_old[-1]['message']
+        == f'line {int(current[0]["message"].split()[1]) - 1}'
+    )
 
 
-@pytest.mark.parametrize('text', [
-    '[log]\nlevel = INFO\n',
-    '[log]\nmax_bytes = 0\n',
-    '[log]\nbackup_count = -1\n',
-    '[log]\nmax_bytes = many\n',
-    '[log]\ncolour = red\n',
-    '[logs]\nfile = x.err\n',
-    'file = x.err\n',
-])
+@pytest.mark.parametrize(
+    'text',
+    [
+        '[log]\nlevel = INFO\n',
+        '[log]\nmax_bytes = 0\n',
+        '[log]\nbackup_count = -1\n',
+        '[log]\nmax_bytes = many\n',
+        '[log]\ncolour = red\n',
+        '[logs]\nfile = x.err\n',
+        'file = x.err\n',
+    ],
+)
 def test_log_refused(text):
     with pytest.raises(VpnConfigError):
         _configure(text)
 
 
 @pytest.mark.usefixtures('fresh_plugins')
-@pytest.mark.parametrize('text, loaded', [
-    ('', True),
-    ('[plugins]\n', True),
-    (f'[plugins]\nload = {_OPENVPN}\n', True),
-    (f'[plugins]\nload = , {_OPENVPN} ,\n', True),
-    ('[plugins]\nload =\n', False),
-])
+@pytest.mark.parametrize(
+    'text, loaded',
+    [
+        ('', True),
+        ('[plugins]\n', True),
+        (f'[plugins]\nload = {_OPENVPN}\n', True),
+        (f'[plugins]\nload = , {_OPENVPN} ,\n', True),
+        ('[plugins]\nload =\n', False),
+    ],
+)
 def test_plugins_load(text, loaded):
     config_file.CONFIG_FILE.write_text(text)
     statuses = {status.info.id: status.loaded for status in list_plugins()}
@@ -141,10 +162,13 @@ def test_plugins_load(text, loaded):
 
 
 @pytest.mark.usefixtures('fresh_plugins')
-@pytest.mark.parametrize('text', [
-    '[plugins]\nload = example.none\n',
-    '[plugins]\nunload = vettabase.openvpn\n',
-])
+@pytest.mark.parametrize(
+    'text',
+    [
+        '[plugins]\nload = example.none\n',
+        '[plugins]\nunload = vettabase.openvpn\n',
+    ],
+)
 def test_plugins_refused(text):
     config_file.CONFIG_FILE.write_text(text)
     with pytest.raises(VpnConfigError):

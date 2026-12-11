@@ -39,8 +39,14 @@ class OpenVpn(VpnType):
         text, files = render(
             config,
             vpn_dir=vpn_dir,
-            up_command=[sys.executable, '-I', '-m', f'{__name__}._hook', config.namespace,
-                        executable('ip')],
+            up_command=[
+                sys.executable,
+                '-I',
+                '-m',
+                f'{__name__}._hook',
+                config.namespace,
+                executable('ip'),
+            ],
             pid_file=vpn_dir / _PID_FILE,
             log_file=vpn_dir / _LOG_FILE,
         )
@@ -49,8 +55,9 @@ class OpenVpn(VpnType):
     def install(self) -> None:
         """Install OpenVPN when it is missing or too old."""
         script = Path(__file__).with_name('install.sh')
-        result = subprocess.run([executable('bash'), str(script)], capture_output=True,
-                                text=True)
+        result = subprocess.run(
+            [executable('bash'), str(script)], capture_output=True, text=True
+        )
         if result.returncode:
             raise VpnError(f'Cannot install OpenVPN: {result.stderr.strip()}')
 
@@ -70,8 +77,12 @@ class OpenVpn(VpnType):
         while _pid(vpn_dir) == pid and time.monotonic() < deadline:
             time.sleep(0.1)
         if _pid(vpn_dir) == pid:
-            _log.warning('VPN %s: OpenVPN did not stop within %d s of SIGTERM; killed',
-                         vpn_dir.name, _STOP_TIMEOUT, extra={'vpn': vpn_dir.name})
+            _log.warning(
+                'VPN %s: OpenVPN did not stop within %d s of SIGTERM; killed',
+                vpn_dir.name,
+                _STOP_TIMEOUT,
+                extra={'vpn': vpn_dir.name},
+            )
             os.kill(pid, signal.SIGKILL)
 
 

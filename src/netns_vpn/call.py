@@ -25,20 +25,37 @@ from .errors import VpnCallError
 _log = logging.getLogger(__name__)
 
 
-def call_in_vpn(name: str, func: Callable[..., Any], /, *args: Any,
-                timeout: float | None = None, **kwargs: Any) -> Any:
+def call_in_vpn(
+    name: str,
+    func: Callable[..., Any],
+    /,
+    *args: Any,
+    timeout: float | None = None,
+    **kwargs: Any,
+) -> Any:
     """Run func(*args, **kwargs) in VPN name's namespace and return its result, or raise its
-    exception. After timeout seconds, the child process is killed and TimeoutError raised."""
+    exception. After timeout seconds, the child process is killed and TimeoutError raised.
+    """
     try:
         kind, value = _call(name, func, args, kwargs, timeout)
     except Exception:
-        _log.exception('VPN %s: cannot call %s', name, _qualname(func), extra={'vpn': name})
+        _log.exception(
+            'VPN %s: cannot call %s',
+            name,
+            _qualname(func),
+            extra={'vpn': name},
+        )
         raise
     if kind == 'result':
         return value
     if kind == 'failed':
-        _log.error('VPN %s: cannot call %s', name, _qualname(func), exc_info=value,
-                   extra={'vpn': name})
+        _log.error(
+            'VPN %s: cannot call %s',
+            name,
+            _qualname(func),
+            exc_info=value,
+            extra={'vpn': name},
+        )
     raise value
 
 
@@ -46,18 +63,30 @@ def _qualname(func: Callable[..., Any]) -> str:
     return f'{getattr(func, "__module__", "?")}.{getattr(func, "__qualname__", repr(func))}'
 
 
-def _call(name: str, func: Callable[..., Any], args: tuple, kwargs: dict,
-          timeout: float | None) -> tuple[str, Any]:
+def _call(
+    name: str,
+    func: Callable[..., Any],
+    args: tuple,
+    kwargs: dict,
+    timeout: float | None,
+) -> tuple[str, Any]:
     """('result', value), ('raised', exception) or ('failed', exception), as the child sends
-    them."""
+    them.
+    """
     validate_name(name)
     payload = pickle.dumps(list(sys.path)) + pickle.dumps((func, args, kwargs))
 
     result_read, result_write = os.pipe()
     try:
         child = subprocess.Popen(
-            [sys.executable, '-I', '-m', 'netns_vpn._child', NAMESPACE_PREFIX + name,
-             str(result_write)],
+            [
+                sys.executable,
+                '-I',
+                '-m',
+                'netns_vpn._child',
+                NAMESPACE_PREFIX + name,
+                str(result_write),
+            ],
             stdin=subprocess.PIPE,
             pass_fds=(result_write,),
         )
@@ -88,8 +117,12 @@ def _call(name: str, func: Callable[..., Any], args: tuple, kwargs: dict,
             timer.cancel()
 
     if timed_out.is_set():
-        raise TimeoutError(f'Call through VPN {name} did not end within {timeout} s')
+        raise TimeoutError(
+            f'Call through VPN {name} did not end within {timeout} s'
+        )
     if not data:
-        raise VpnCallError(f'Call through VPN {name}: the child process exited with '
-                           f'{returncode} and no result')
+        raise VpnCallError(
+            f'Call through VPN {name}: the child process exited with '
+            f'{returncode} and no result'
+        )
     return pickle.loads(data)

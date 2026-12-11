@@ -36,15 +36,24 @@ Each VPN plugin adds its own, needed only when a VPN of its type is brought up.
 ### Managing VPNs
 
 ```python
-from netns_vpn import VpnConfig, down, list_vpns, load_vpn_configs, reconcile, up
+from netns_vpn import (
+    VpnConfig,
+    down,
+    list_vpns,
+    load_vpn_configs,
+    reconcile,
+    up,
+)
 
 # type is a loaded plugin's id; settings and files are the plugin's, listed in its README.
-lab = VpnConfig(name='lab', type='vettabase.openvpn', settings=settings, files=files)
+lab = VpnConfig(
+    name='lab', type='vettabase.openvpn', settings=settings, files=files
+)
 
 # Each function takes state_dir, where the VPNs' files are kept: /run/netns-vpn by default.
-up(lab)               # bring up one VPN
-print(list_vpns())    # the VPNs up on this host, with their status
-down('lab')           # take one VPN down
+up(lab)  # bring up one VPN
+print(list_vpns())  # the VPNs up on this host, with their status
+down('lab')  # take one VPN down
 
 # Bring up the VPNs passed that are missing, stopped or changed; take down the others.
 reconcile([lab])
@@ -58,9 +67,14 @@ reconcile(load_vpn_configs())
 ```python
 from netns_vpn import list_plugins, load_plugin, unload_plugin
 
-for plugin in list_plugins():               # every plugin found, loaded or not
-    print(plugin.info.id, plugin.info.version, plugin.info.maturity, plugin.loaded)
-unload_plugin('vettabase.openvpn')          # takes down the VPNs of its type first
+for plugin in list_plugins():  # every plugin found, loaded or not
+    print(
+        plugin.info.id,
+        plugin.info.version,
+        plugin.info.maturity,
+        plugin.loaded,
+    )
+unload_plugin('vettabase.openvpn')  # takes down the VPNs of its type first
 load_plugin('vettabase.openvpn')
 ```
 

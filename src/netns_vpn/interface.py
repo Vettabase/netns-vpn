@@ -10,9 +10,9 @@ import ipaddress
 import re
 from dataclasses import dataclass
 
-from .system import run
 from .config import validate_namespace
 from .errors import VpnError
+from .system import run
 
 _IFNAME_RE = re.compile(r'^[A-Za-z0-9_.-]{1,15}$')
 
@@ -20,22 +20,32 @@ _IFNAME_RE = re.compile(r'^[A-Za-z0-9_.-]{1,15}$')
 @dataclass(frozen=True)
 class InterfaceAddress:
     """An address of the interface: local with its prefix, or local and the peer at the other
-    end of a point-to-point link."""
+    end of a point-to-point link.
+    """
 
     local: ipaddress.IPv4Interface | ipaddress.IPv6Interface
     peer: ipaddress.IPv4Address | ipaddress.IPv6Address | None = None
 
     def __post_init__(self):
         if self.peer is not None and self.peer.version != self.local.version:
-            raise VpnError(f'{self.local} and its peer {self.peer} are of different families')
+            raise VpnError(
+                f'{self.local} and its peer {self.peer} are of different families'
+            )
 
 
-def attach(ip: str, namespace: str, interface: str, *, mtu: int,
-           addresses: list[InterfaceAddress]) -> None:
+def attach(
+    ip: str,
+    namespace: str,
+    interface: str,
+    *,
+    mtu: int,
+    addresses: list[InterfaceAddress],
+) -> None:
     """Move interface into namespace, set its MTU and addresses, bring it up and add a default
     route through it for each address family it has.
 
-    ip: the path of the ip command."""
+    ip: the path of the ip command.
+    """
     validate_namespace(namespace)
     if not _IFNAME_RE.match(interface):
         raise VpnError(f'Invalid interface name {interface!r}')
@@ -46,7 +56,18 @@ def attach(ip: str, namespace: str, interface: str, *, mtu: int,
 
     commands = [
         [ip, 'link', 'set', 'dev', interface, 'netns', namespace],
-        [ip, '-n', namespace, 'link', 'set', 'dev', interface, 'mtu', str(mtu), 'up'],
+        [
+            ip,
+            '-n',
+            namespace,
+            'link',
+            'set',
+            'dev',
+            interface,
+            'mtu',
+            str(mtu),
+            'up',
+        ],
     ]
     families = []
     for address in addresses:
@@ -57,13 +78,36 @@ def attach(ip: str, namespace: str, interface: str, *, mtu: int,
             local = [str(address.local)]
         # Duplicate address detection has nothing to detect at the end of a tunnel.
         options = ['nodad'] if address.local.version == 6 else []
-        commands.append([ip, '-n', namespace, *family, 'addr', 'add', *local, 'dev', interface,
-                         *options])
+        commands.append(
+            [
+                ip,
+                '-n',
+                namespace,
+                *family,
+                'addr',
+                'add',
+                *local,
+                'dev',
+                interface,
+                *options,
+            ]
+        )
         if family not in families:
             families.append(family)
     for family in families:
-        commands.append([ip, '-n', namespace, *family, 'route', 'add', 'default', 'dev',
-                         interface])
+        commands.append(
+            [
+                ip,
+                '-n',
+                namespace,
+                *family,
+                'route',
+                'add',
+                'default',
+                'dev',
+                interface,
+            ]
+        )
 
     for command in commands:
         run(command)

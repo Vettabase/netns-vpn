@@ -26,24 +26,41 @@ def main(argv: list[str]) -> int:
     if env.get('ifconfig_local'):
         local = env['ifconfig_local']
         if env.get('ifconfig_netmask'):
-            addresses.append(InterfaceAddress(
-                ipaddress.IPv4Interface(f'{local}/{env["ifconfig_netmask"]}')))
+            addresses.append(
+                InterfaceAddress(
+                    ipaddress.IPv4Interface(
+                        f'{local}/{env["ifconfig_netmask"]}'
+                    )
+                )
+            )
         elif env.get('ifconfig_remote'):
-            addresses.append(InterfaceAddress(
-                ipaddress.IPv4Interface(f'{local}/32'),
-                peer=ipaddress.IPv4Address(env['ifconfig_remote'])))
+            addresses.append(
+                InterfaceAddress(
+                    ipaddress.IPv4Interface(f'{local}/32'),
+                    peer=ipaddress.IPv4Address(env['ifconfig_remote']),
+                )
+            )
         else:
-            addresses.append(InterfaceAddress(ipaddress.IPv4Interface(f'{local}/32')))
+            addresses.append(
+                InterfaceAddress(ipaddress.IPv4Interface(f'{local}/32'))
+            )
     if env.get('ifconfig_ipv6_local'):
         netbits = int(env['ifconfig_ipv6_netbits'])
         if not 0 <= netbits <= 128:
             raise ValueError(f'invalid IPv6 prefix length {netbits}')
-        addresses.append(InterfaceAddress(
-            ipaddress.IPv6Interface(f'{env["ifconfig_ipv6_local"]}/{netbits}')))
+        addresses.append(
+            InterfaceAddress(
+                ipaddress.IPv6Interface(
+                    f'{env["ifconfig_ipv6_local"]}/{netbits}'
+                )
+            )
+        )
     if not addresses:
         raise ValueError('the server pushed no address')
 
-    attach(ip, namespace, env['dev'], mtu=int(env['tun_mtu']), addresses=addresses)
+    attach(
+        ip, namespace, env['dev'], mtu=int(env['tun_mtu']), addresses=addresses
+    )
     return 0
 
 

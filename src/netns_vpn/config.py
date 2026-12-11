@@ -58,14 +58,23 @@ class VpnConfig:
         validate_name(self.name)
         for key, value in self.settings.items():
             if not isinstance(key, str) or not isinstance(value, str):
-                raise VpnConfigError(f'VPN {self.name}: settings are strings, by name')
+                raise VpnConfigError(
+                    f'VPN {self.name}: settings are strings, by name'
+                )
         for file_name, content in self.files.items():
-            if not isinstance(file_name, str) or not _FILE_NAME_RE.match(file_name):
-                raise VpnConfigError(f'VPN {self.name}: invalid file name {file_name!r}')
+            if not isinstance(file_name, str) or not _FILE_NAME_RE.match(
+                file_name
+            ):
+                raise VpnConfigError(
+                    f'VPN {self.name}: invalid file name {file_name!r}'
+                )
             if not isinstance(content, bytes):
-                raise VpnConfigError(f'VPN {self.name}: {file_name} is not bytes')
+                raise VpnConfigError(
+                    f'VPN {self.name}: {file_name} is not bytes'
+                )
         # Imported here: the VPN plugins import this module.
         from .plugins import get_vpn_type
+
         get_vpn_type(self.type).validate(self)
 
     @property
@@ -82,7 +91,7 @@ def validate_namespace(namespace: str) -> None:
     """Refuse a namespace that is not a VPN's."""
     if not namespace.startswith(NAMESPACE_PREFIX):
         raise VpnConfigError(f'Invalid namespace {namespace!r}')
-    validate_name(namespace[len(NAMESPACE_PREFIX):])
+    validate_name(namespace[len(NAMESPACE_PREFIX) :])
 
 
 def load_vpn_configs(vpn_dir: Path = DEFAULT_VPN_DIR) -> list[VpnConfig]:
@@ -106,8 +115,14 @@ def load_vpn_configs(vpn_dir: Path = DEFAULT_VPN_DIR) -> list[VpnConfig]:
         vpn_type = settings.pop('type', None)
         if not vpn_type:
             raise VpnConfigError(f'{vpn_path / _SETTINGS_FILE}: no type')
-        configs.append(VpnConfig(name=vpn_path.name, type=vpn_type, settings=settings,
-                                 files=files))
+        configs.append(
+            VpnConfig(
+                name=vpn_path.name,
+                type=vpn_type,
+                settings=settings,
+                files=files,
+            )
+        )
     return configs
 
 
@@ -124,7 +139,13 @@ def _read_settings(path: Path) -> dict[str, str]:
 
 def _check_private(path: Path, *, directory: bool) -> None:
     mode = os.lstat(path)
-    if not (stat.S_ISDIR(mode.st_mode) if directory else stat.S_ISREG(mode.st_mode)):
-        raise VpnConfigError(f'{path}: not a {"directory" if directory else "regular file"}')
+    if not (
+        stat.S_ISDIR(mode.st_mode) if directory else stat.S_ISREG(mode.st_mode)
+    ):
+        raise VpnConfigError(
+            f'{path}: not a {"directory" if directory else "regular file"}'
+        )
     if mode.st_uid != 0 or mode.st_mode & 0o077:
-        raise VpnConfigError(f'{path}: must be owned by root and closed to group and others')
+        raise VpnConfigError(
+            f'{path}: must be owned by root and closed to group and others'
+        )

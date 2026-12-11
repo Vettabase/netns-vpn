@@ -14,13 +14,20 @@ import sys
 
 
 def main(argv: list[str]) -> None:
-    namespace, unix_fd, host, port, timeout = argv[1], int(argv[2]), argv[3], int(argv[4]), \
-        float(argv[5])
+    namespace, unix_fd, host, port, timeout = (
+        argv[1],
+        int(argv[2]),
+        argv[3],
+        int(argv[4]),
+        float(argv[5]),
+    )
     with socket.socket(fileno=unix_fd) as unix:
         try:
             fd = os.open(f'/run/netns/{namespace}', os.O_RDONLY)
         except FileNotFoundError:
-            unix.sendall(f'failed {namespace} does not exist: the VPN is not up'.encode())
+            unix.sendall(
+                f'failed {namespace} does not exist: the VPN is not up'.encode()
+            )
             return
         except OSError as exc:
             unix.sendall(f'failed {exc}'.encode())
@@ -33,7 +40,9 @@ def main(argv: list[str]) -> None:
         finally:
             os.close(fd)
         try:
-            connection = socket.create_connection((host, port), timeout=timeout)
+            connection = socket.create_connection(
+                (host, port), timeout=timeout
+            )
         except TimeoutError as exc:
             unix.sendall(f'timeout {exc or "timed out"}'.encode())
             return

@@ -15,25 +15,70 @@ from netns_vpn.config import VpnConfig
 from netns_vpn.errors import VpnConfigError
 
 # Directives that describe the connection, kept with the values the file gives.
-_KEPT = frozenset({
-    # server and transport
-    'client', 'tls-client', 'pull', 'remote', 'port', 'proto', 'nobind', 'remote-random',
-    'resolv-retry', 'connect-timeout',
-    'server-poll-timeout', 'float', 'ping', 'tun-mtu', 'mssfix',
-    'fragment', 'sndbuf', 'rcvbuf',
-    # authentication and encryption
-    'ca', 'cert', 'key', 'pkcs12', 'extra-certs', 'tls-auth', 'tls-crypt', 'tls-crypt-v2',
-    'key-direction', 'remote-cert-tls', 'verify-x509-name', 'tls-version-min',
-    'tls-version-max', 'tls-cipher', 'tls-ciphersuites', 'tls-groups', 'cipher', 'data-ciphers',
-    'data-ciphers-fallback', 'auth', 'reneg-sec', 'persist-key', 'auth-nocache',
-    # compression framing
-    'comp-lzo', 'compress',
-})
+_KEPT = frozenset(
+    {
+        # server and transport
+        'client',
+        'tls-client',
+        'pull',
+        'remote',
+        'port',
+        'proto',
+        'nobind',
+        'remote-random',
+        'resolv-retry',
+        'connect-timeout',
+        'server-poll-timeout',
+        'float',
+        'ping',
+        'tun-mtu',
+        'mssfix',
+        'fragment',
+        'sndbuf',
+        'rcvbuf',
+        # authentication and encryption
+        'ca',
+        'cert',
+        'key',
+        'pkcs12',
+        'extra-certs',
+        'tls-auth',
+        'tls-crypt',
+        'tls-crypt-v2',
+        'key-direction',
+        'remote-cert-tls',
+        'verify-x509-name',
+        'tls-version-min',
+        'tls-version-max',
+        'tls-cipher',
+        'tls-ciphersuites',
+        'tls-groups',
+        'cipher',
+        'data-ciphers',
+        'data-ciphers-fallback',
+        'auth',
+        'reneg-sec',
+        'persist-key',
+        'auth-nocache',
+        # compression framing
+        'comp-lzo',
+        'compress',
+    }
+)
 
 # Kept directives whose first argument is a file, which can also be given inline.
-_FILE_DIRECTIVES = frozenset({
-    'ca', 'cert', 'key', 'pkcs12', 'extra-certs', 'tls-auth', 'tls-crypt', 'tls-crypt-v2',
-})
+_FILE_DIRECTIVES = frozenset(
+    {
+        'ca',
+        'cert',
+        'key',
+        'pkcs12',
+        'extra-certs',
+        'tls-auth',
+        'tls-crypt',
+        'tls-crypt-v2',
+    }
+)
 
 # The longest pause between two attempts to connect, in seconds. OpenVPN doubles the pause
 # after each failed attempt, up to 300 s by default.
@@ -45,7 +90,9 @@ _DEFAULT_RETRY_INTERVAL = 1
 # settings give another value.
 DEFAULT_PING_RESTART = 60
 
-_SETTINGS = frozenset({'username', 'password', 'key_passphrase', 'ping_restart'})
+_SETTINGS = frozenset(
+    {'username', 'password', 'key_passphrase', 'ping_restart'}
+)
 
 
 @dataclass(frozen=True)
@@ -70,11 +117,15 @@ def parse_settings(config: VpnConfig) -> Settings:
     settings = config.settings
     unknown = set(settings) - _SETTINGS
     if unknown:
-        raise VpnConfigError(f'VPN {config.name}: unknown OpenVPN settings '
-                             f'{", ".join(sorted(unknown))}')
+        raise VpnConfigError(
+            f'VPN {config.name}: unknown OpenVPN settings '
+            f'{", ".join(sorted(unknown))}'
+        )
     username, password = settings.get('username'), settings.get('password')
     if (username is None) != (password is None):
-        raise VpnConfigError(f'VPN {config.name}: username and password go together')
+        raise VpnConfigError(
+            f'VPN {config.name}: username and password go together'
+        )
     for label in ('username', 'password', 'key_passphrase'):
         value = settings.get(label)
         if value is not None and ('\n' in value or '\r' in value or not value):
@@ -86,25 +137,45 @@ def parse_settings(config: VpnConfig) -> Settings:
         except ValueError:
             ping_restart = 0
         if ping_restart < 1:
-            raise VpnConfigError(f'VPN {config.name}: ping_restart must be a positive integer')
+            raise VpnConfigError(
+                f'VPN {config.name}: ping_restart must be a positive integer'
+            )
 
-    ovpn_files = [file_name for file_name in config.files if file_name.endswith('.ovpn')]
+    ovpn_files = [
+        file_name for file_name in config.files if file_name.endswith('.ovpn')
+    ]
     if len(ovpn_files) != 1:
-        raise VpnConfigError(f'VPN {config.name}: needs exactly one .ovpn file, '
-                             f'{len(ovpn_files)} found')
+        raise VpnConfigError(
+            f'VPN {config.name}: needs exactly one .ovpn file, '
+            f'{len(ovpn_files)} found'
+        )
     try:
         ovpn = config.files[ovpn_files[0]].decode()
     except UnicodeDecodeError:
-        raise VpnConfigError(f'VPN {config.name}: {ovpn_files[0]} is not text') from None
+        raise VpnConfigError(
+            f'VPN {config.name}: {ovpn_files[0]} is not text'
+        ) from None
 
-    return Settings(ovpn=ovpn, username=username, password=password,
-                    key_passphrase=settings.get('key_passphrase'), ping_restart=ping_restart)
+    return Settings(
+        ovpn=ovpn,
+        username=username,
+        password=password,
+        key_passphrase=settings.get('key_passphrase'),
+        ping_restart=ping_restart,
+    )
 
 
-def render(config: VpnConfig, *, vpn_dir: Path, up_command: list[str],
-           pid_file: Path, log_file: Path) -> tuple[str, dict[str, bytes]]:
+def render(
+    config: VpnConfig,
+    *,
+    vpn_dir: Path,
+    up_command: list[str],
+    pid_file: Path,
+    log_file: Path,
+) -> tuple[str, dict[str, bytes]]:
     """The OpenVPN configuration for config, to be written in vpn_dir, and the files it uses,
-    by path relative to vpn_dir."""
+    by path relative to vpn_dir.
+    """
     settings = parse_settings(config)
     directives, inline = _parse(config.name, settings.ovpn)
     lines = []
@@ -119,9 +190,13 @@ def render(config: VpnConfig, *, vpn_dir: Path, up_command: list[str],
             try:
                 retry_interval = int(tokens[1])
                 if len(tokens) > 2:
-                    max_retry_interval = min(int(tokens[2]), _MAX_RETRY_INTERVAL)
+                    max_retry_interval = min(
+                        int(tokens[2]), _MAX_RETRY_INTERVAL
+                    )
             except (IndexError, ValueError):
-                raise VpnConfigError(f'VPN {config.name}: invalid connect-retry') from None
+                raise VpnConfigError(
+                    f'VPN {config.name}: invalid connect-retry'
+                ) from None
             continue
         if directive == 'keepalive':
             # keepalive <ping> <ping-restart>: ping-restart is the VPN settings'.
@@ -132,13 +207,17 @@ def render(config: VpnConfig, *, vpn_dir: Path, up_command: list[str],
         if directive in ('dev', 'dev-type'):
             # Only a tun device can carry the namespace's routes; 'dev tun' is added below.
             if len(tokens) != 2 or not tokens[1].startswith('tun'):
-                raise VpnConfigError(f'VPN {config.name}: only tun devices are supported')
+                raise VpnConfigError(
+                    f'VPN {config.name}: only tun devices are supported'
+                )
             continue
         if directive not in _KEPT:
             continue
         if directive in _FILE_DIRECTIVES:
             if len(tokens) < 2:
-                raise VpnConfigError(f'VPN {config.name}: {directive} names no file')
+                raise VpnConfigError(
+                    f'VPN {config.name}: {directive} names no file'
+                )
             if tokens[1] == '[inline]':
                 # The <directive> block is the directive; a direction becomes key-direction.
                 if len(tokens) > 2:
@@ -146,10 +225,16 @@ def render(config: VpnConfig, *, vpn_dir: Path, up_command: list[str],
                 continue
             file_name = Path(tokens[1]).name
             if file_name not in config.files:
-                raise VpnConfigError(f'VPN {config.name}: {directive} names {file_name}, '
-                                     'which was not passed')
+                raise VpnConfigError(
+                    f'VPN {config.name}: {directive} names {file_name}, '
+                    'which was not passed'
+                )
             files[f'files/{file_name}'] = config.files[file_name]
-            tokens = [directive, str(vpn_dir / 'files' / file_name), *tokens[2:]]
+            tokens = [
+                directive,
+                str(vpn_dir / 'files' / file_name),
+                *tokens[2:],
+            ]
         lines.append(_join(tokens))
 
     for tag, body in inline.items():
@@ -167,8 +252,13 @@ def render(config: VpnConfig, *, vpn_dir: Path, up_command: list[str],
         # Unattended: an authentication failure, such as a server still holding the session
         # a restart left, is retried rather than ending OpenVPN.
         'auth-retry nointeract',
-        _join(['connect-retry', str(min(retry_interval, max_retry_interval)),
-               str(max_retry_interval)]),
+        _join(
+            [
+                'connect-retry',
+                str(min(retry_interval, max_retry_interval)),
+                str(max_retry_interval),
+            ]
+        ),
         'script-security 2',
         _join(['up', ' '.join(_quote(arg) for arg in up_command)]),
         'pull-filter ignore "dhcp-option"',
@@ -203,7 +293,9 @@ def _parse(name: str, ovpn: str) -> tuple[list[list[str]], dict[str, str]]:
         if block:
             tag = block.group(1)
             if tag == 'connection':
-                raise VpnConfigError(f'VPN {name}: <connection> blocks are not supported')
+                raise VpnConfigError(
+                    f'VPN {name}: <connection> blocks are not supported'
+                )
             body = []
             for inner in lines:
                 if inner.strip() == f'</{tag}>':
@@ -216,7 +308,9 @@ def _parse(name: str, ovpn: str) -> tuple[list[list[str]], dict[str, str]]:
         try:
             directives.append(shlex.split(stripped))
         except ValueError as exc:
-            raise VpnConfigError(f'VPN {name}: cannot parse {stripped!r}: {exc}') from exc
+            raise VpnConfigError(
+                f'VPN {name}: cannot parse {stripped!r}: {exc}'
+            ) from exc
     return directives, inline
 
 

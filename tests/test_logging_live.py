@@ -9,6 +9,7 @@ Needs at least one VPN up on this host, and runs as root, with the rest of the s
 
     .venv/bin/python -m pytest tests/test_logging_live.py
 """
+
 import logging
 import os
 import subprocess
@@ -41,12 +42,17 @@ def vpn_name() -> str:
 
 
 def _netns_vpn_records(caplog) -> list[logging.LogRecord]:
-    return [record for record in caplog.records if record.name.startswith('netns_vpn')]
+    return [
+        record
+        for record in caplog.records
+        if record.name.startswith('netns_vpn')
+    ]
 
 
 def test_call_to_vpn_not_up_is_logged(records):
-    namespaces = subprocess.run(['ip', 'netns', 'list'], capture_output=True, text=True,
-                                check=True).stdout.split()
+    namespaces = subprocess.run(
+        ['ip', 'netns', 'list'], capture_output=True, text=True, check=True
+    ).stdout.split()
     assert f'vpn-{_NOT_UP}' not in namespaces, f'vpn-{_NOT_UP} must not exist'
 
     with pytest.raises(VpnError):

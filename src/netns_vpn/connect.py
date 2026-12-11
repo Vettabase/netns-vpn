@@ -23,7 +23,9 @@ _log = logging.getLogger(__name__)
 _MESSAGE_SIZE = 4096
 
 
-def connect_in_vpn(name: str, host: str, port: int, timeout: float) -> socket.socket:
+def connect_in_vpn(
+    name: str, host: str, port: int, timeout: float
+) -> socket.socket:
     """A TCP socket connected to host:port through VPN name, in blocking mode.
 
     Raises OSError, or TimeoutError, as socket.create_connection would when the far end cannot
@@ -34,8 +36,17 @@ def connect_in_vpn(name: str, host: str, port: int, timeout: float) -> socket.so
     try:
         try:
             child = subprocess.Popen(
-                [sys.executable, '-I', '-m', 'netns_vpn._connect', NAMESPACE_PREFIX + name,
-                 str(child_end.fileno()), host, str(int(port)), str(float(timeout))],
+                [
+                    sys.executable,
+                    '-I',
+                    '-m',
+                    'netns_vpn._connect',
+                    NAMESPACE_PREFIX + name,
+                    str(child_end.fileno()),
+                    host,
+                    str(int(port)),
+                    str(float(timeout)),
+                ],
                 pass_fds=(child_end.fileno(),),
             )
         finally:
@@ -43,7 +54,9 @@ def connect_in_vpn(name: str, host: str, port: int, timeout: float) -> socket.so
         # The child's own timeout bounds the connect; this one, a child that never answers.
         parent.settimeout(timeout + 30)
         try:
-            message, fds, _flags, _addr = socket.recv_fds(parent, _MESSAGE_SIZE, 1)
+            message, fds, _flags, _addr = socket.recv_fds(
+                parent, _MESSAGE_SIZE, 1
+            )
         finally:
             child.wait()
     finally:
@@ -57,7 +70,9 @@ def connect_in_vpn(name: str, host: str, port: int, timeout: float) -> socket.so
         raise TimeoutError(f'{host}:{port} through VPN {name}: {reason}')
     if kind == 'oserror':
         raise OSError(f'{host}:{port} through VPN {name}: {reason}')
-    error = VpnCallError(f'Cannot connect to {host}:{port} through VPN {name}: '
-                         f'{reason or "the child process sent nothing"}')
+    error = VpnCallError(
+        f'Cannot connect to {host}:{port} through VPN {name}: '
+        f'{reason or "the child process sent nothing"}'
+    )
     _log.error('%s', error, extra={'vpn': name})
     raise error

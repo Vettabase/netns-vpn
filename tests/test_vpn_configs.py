@@ -108,11 +108,24 @@ def _setting_the_plugin_refuses(vpn_dir):
     (vpn_dir / 'lab' / 'vpn.cnf').write_text(_CNF + 'colour = red\n')
 
 
-@pytest.mark.parametrize('change', [
-    _group_readable_file, _other_readable_directory, _open_vpn_directory, _not_owned_by_root,
-    _symbolic_link, _file_beside_the_vpns, _no_vpn_cnf, _no_type, _second_group,
-    _not_an_ini_file, _unknown_type, _setting_the_plugin_refuses,
-], ids=lambda change: change.__name__.lstrip('_'))
+@pytest.mark.parametrize(
+    'change',
+    [
+        _group_readable_file,
+        _other_readable_directory,
+        _open_vpn_directory,
+        _not_owned_by_root,
+        _symbolic_link,
+        _file_beside_the_vpns,
+        _no_vpn_cnf,
+        _no_type,
+        _second_group,
+        _not_an_ini_file,
+        _unknown_type,
+        _setting_the_plugin_refuses,
+    ],
+    ids=lambda change: change.__name__.lstrip('_'),
+)
 def test_refused(vpn_dir, change):
     change(vpn_dir)
     with pytest.raises(VpnConfigError):

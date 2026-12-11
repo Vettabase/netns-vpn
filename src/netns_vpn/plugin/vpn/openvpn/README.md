@@ -27,11 +27,18 @@ from pathlib import Path
 from netns_vpn import VpnConfig
 
 lab = VpnConfig(
-    name='lab', type='vettabase.openvpn',
-    settings={'username': 'user', 'password': 'secret',
-              'key_passphrase': 'passphrase', 'ping_restart': '60'},
-    files={'lab.ovpn': Path('lab.ovpn').read_bytes(),
-           'ca.crt': Path('ca.crt').read_bytes()},  # named by lab.ovpn
+    name='lab',
+    type='vettabase.openvpn',
+    settings={
+        'username': 'user',
+        'password': 'secret',
+        'key_passphrase': 'passphrase',
+        'ping_restart': '60',
+    },
+    files={
+        'lab.ovpn': Path('lab.ovpn').read_bytes(),
+        'ca.crt': Path('ca.crt').read_bytes(),
+    },  # named by lab.ovpn
 )
 ```
 
