@@ -1,11 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""VPN plugins: their metadata, the checks a VPN plugin's files must pass, and loading and
-unloading at runtime, while VPNs of the VPN plugin's type are being brought up or have a
-directory.
+"""VPN plugins: metadata, trust checks, loading and unloading.
 
-The state directory and the VPN plugin directories the tests build are in each test's tmp_path; the
-only command run is `ip netns list`, which reads. Nothing else is written, and no VPN of the
-host is touched. Run as root: a test changes a file's owner.
+The state directory and VPN plugin directories are built in tmp_path;
+the only command run, `ip netns list`, reads. No VPN of the host is
+touched. Run as root: a test changes a file's owner.
 
     .venv/bin/python -m pytest tests/test_plugins.py
 """
@@ -173,9 +171,7 @@ def test_metadata_refused(tmp_path, toml):
 
 @pytest.fixture
 def trusted_plugin(tmp_path) -> Path:
-    """A VPN plugin directory that passes the checks: a subdirectory, files, nothing writable by
-    group or others.
-    """
+    """Return a VPN plugin directory that passes the trust checks."""
     directory = tmp_path / 'example'
     (directory / 'sub').mkdir(parents=True)
     for path in (directory, directory / 'sub'):
@@ -233,7 +229,8 @@ def test_unload_and_load_again(tmp_path):
     _config()
     assert _log_messages(tmp_path)[-2:] == [
         f'Plugin {_OPENVPN}: unloaded',
-        f'Plugin {_OPENVPN}: loaded, version {_status(_OPENVPN).info.version}, from '
+        f'Plugin {_OPENVPN}: loaded, version '
+        f'{_status(_OPENVPN).info.version}, from '
         f'{_status(_OPENVPN).info.directory}',
     ]
 
@@ -310,8 +307,10 @@ def test_unloading_waits_for_vpns_being_brought_up_and_skips_new_ones(
 
 
 def test_unloading_takes_down_the_vpns_of_its_type(tmp_path):
-    """Two VPN directories, with no namespace and no tunnel: one of the VPN plugin's type, taken
-    down, and one of another type, kept.
+    """Take down the VPN plugin's VPNs and keep the others.
+
+    Two VPN directories, with no namespace and no tunnel: one of the
+    VPN plugin's type, one of another.
     """
     name = f'test-{uuid.uuid4().hex[:12]}'
     assert f'vpn-{name}' not in _namespaces(), f'vpn-{name} must not exist'

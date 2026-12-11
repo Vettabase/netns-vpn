@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""netns-vpn's configuration file, CONFIG_FILE: the [plugins] and [log] groups.
+"""netns-vpn's configuration file, CONFIG_FILE.
 
-Without the file, a group or an option, the defaults apply. Any other group or option is
-refused.
+It has the [plugins] and [log] groups. Without the file, a group or an
+option, the defaults apply; any other group or option is refused.
 """
 
 import configparser
@@ -19,7 +19,7 @@ _OPTIONS = {
 
 
 def read_config_file() -> configparser.ConfigParser:
-    """CONFIG_FILE's groups and options; none when it does not exist."""
+    """Read CONFIG_FILE; empty when it does not exist."""
     parser = configparser.ConfigParser(interpolation=None)
     try:
         with CONFIG_FILE.open() as file:

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The configuration file: its [log] and [plugins] groups, and what it refuses.
+"""CONFIG_FILE's [log] and [plugins] groups, and what it refuses.
 
-Each test writes its configuration file in its tmp_path, which conftest.py makes CONFIG_FILE;
-the log files go there too. Nothing else is written.
+Each test writes CONFIG_FILE, which conftest.py puts in tmp_path.
+Nothing else is written.
 
     .venv/bin/python -m pytest tests/test_config_file.py
 """
@@ -25,7 +25,7 @@ def _configure(text: str) -> None:
 
 
 def _handler() -> RotatingFileHandler:
-    """The log file's handler; pytest adds its own capture handlers beside it."""
+    """Return the log file's handler, beside pytest's own."""
     handlers = [
         handler
         for handler in logging.getLogger('netns_vpn').handlers

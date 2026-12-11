@@ -3,10 +3,11 @@
 
 Run by OpenVPN, as root, each time it opens the tun device:
 
-    python -I -m netns_vpn.plugin.vpn.openvpn._hook <namespace> <path of ip>
+    python -I -m netns_vpn.plugin.vpn.openvpn._hook NAMESPACE IP
 
-OpenVPN appends its own arguments, which are ignored: the values come from the environment
-OpenVPN sets. Each is validated, and anything unexpected exits non-zero, which stops OpenVPN.
+IP is the path of the ip command. OpenVPN appends its own arguments,
+which are ignored: the values come from the environment OpenVPN sets.
+Each is validated; anything unexpected exits non-zero, stopping OpenVPN.
 """
 
 import ipaddress

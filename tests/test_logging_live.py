@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Live test of what call_in_vpn() logs to the netns_vpn logger.
 
-A call through a VPN that is not up is logged at ERROR, with the VPN's name and the exception.
-A call that succeeds, and one whose function raises, log nothing: the function's exceptions are
-the caller's. The records are captured in memory; nothing is written.
+A call through a VPN that is not up is logged at ERROR. A call that
+succeeds, and one whose function raises, log nothing: the function's
+exceptions are the caller's. Records are captured in memory; nothing is
+written.
 
-Needs at least one VPN up on this host, and runs as root, with the rest of the suite:
+Needs a VPN up on this host. Run as root:
 
     .venv/bin/python -m pytest tests/test_logging_live.py
 """
@@ -23,7 +24,7 @@ _NOT_UP = 'test-not-up'
 
 @pytest.fixture
 def records(caplog):
-    # The netns_vpn logger does not propagate: caplog's handler is added to it.
+    # The netns_vpn logger does not propagate to caplog's handler.
     logger = logging.getLogger('netns_vpn')
     logger.addHandler(caplog.handler)
     caplog.set_level(logging.INFO, logger='netns_vpn')

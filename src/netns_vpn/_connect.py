@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The child process of connect_in_vpn(): enters the namespace, connects, passes the socket.
+"""The child process of connect_in_vpn(), run in the VPN's namespace.
 
-    python -I -m netns_vpn._connect <namespace> <unix socket fd> <host> <port> <timeout>
+    python -I -m netns_vpn._connect NAMESPACE FD HOST PORT TIMEOUT
 
-Sends over the Unix socket one message: 'ok' with the connected socket's descriptor;
-'timeout <reason>' or 'oserror <reason>', the far end could not be reached; or
-'failed <reason>', the namespace could not be entered.
+FD is a Unix socket to the parent, which gets one message: 'ok' with the
+connected socket's descriptor; 'timeout <reason>' or 'oserror <reason>'
+when the far end cannot be reached; 'failed <reason>' when the namespace
+cannot be entered.
 """
 
 import os
@@ -26,7 +27,8 @@ def main(argv: list[str]) -> None:
             fd = os.open(f'/run/netns/{namespace}', os.O_RDONLY)
         except FileNotFoundError:
             unix.sendall(
-                f'failed {namespace} does not exist: the VPN is not up'.encode()
+                f'failed {namespace} does not exist: '
+                'the VPN is not up'.encode()
             )
             return
         except OSError as exc:

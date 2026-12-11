@@ -1,19 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The configuration of a VPN, whatever its type, given as a VpnConfig or read from the VPN
-directory.
+"""The configuration of a VPN, whatever its type.
 
-The core knows only a VPN's name and type. Its settings and files are the type's: the VPN
-type validates them and turns them into what it runs.
-
-The VPN directory, DEFAULT_VPN_DIR unless another is given, holds one directory per VPN, named
-after the VPN:
-
-    <vpn>/vpn.cnf    a [vpn] group: type, the VPN type, required; the other options are the
-                     type's settings
-    <vpn>/<file>     the type's files
-
-Everything in it must be owned by root and closed to group and others, and no entry may be a
-symbolic link: the configuration is refused otherwise.
+It is given as a VpnConfig, or read by load_vpn_configs() from a VPN
+directory, laid out as the README's Configuration section describes.
+The core knows only a VPN's name and type: its settings and files are
+the type's, which validates them.
 """
 
 import configparser
@@ -44,7 +35,7 @@ class VpnConfig:
     """A VPN, as the caller configures it.
 
     name: names the namespace, vpn-<name>.
-    type: the VPN type, which runs the tunnel: the id of a loaded VPN plugin.
+    type: the VPN type: a loaded VPN plugin's id.
     settings: the type's settings, by name.
     files: the type's files, keyed by file name.
     """
@@ -55,6 +46,7 @@ class VpnConfig:
     files: Mapping[str, bytes] = field(default_factory=dict)
 
     def __post_init__(self):
+        """Validate the fields, then have the VPN type validate them."""
         validate_name(self.name)
         for key, value in self.settings.items():
             if not isinstance(key, str) or not isinstance(value, str):
@@ -79,10 +71,12 @@ class VpnConfig:
 
     @property
     def namespace(self) -> str:
+        """The VPN's network namespace."""
         return NAMESPACE_PREFIX + self.name
 
 
 def validate_name(name: str) -> None:
+    """Refuse a name that is not a valid VPN name."""
     if not isinstance(name, str) or not _NAME_RE.match(name):
         raise VpnConfigError(f'Invalid VPN name: {name!r}')
 
@@ -95,7 +89,7 @@ def validate_namespace(namespace: str) -> None:
 
 
 def load_vpn_configs(vpn_dir: Path = DEFAULT_VPN_DIR) -> list[VpnConfig]:
-    """The VPNs configured in vpn_dir; none when it does not exist."""
+    """Read the VPNs configured in vpn_dir; none when it is missing."""
     if not vpn_dir.exists():
         return []
     _check_private(vpn_dir, directory=True)

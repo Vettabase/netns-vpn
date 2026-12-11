@@ -1,12 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The netns_vpn logger's file, set up from the configuration file's [log] group when the
-package is imported.
+"""The netns_vpn logger's file, configured by CONFIG_FILE's [log] group.
 
-One JSON object per line: time (UTC), level (NOTE, WARNING or ERROR), logger, message, vpn
-when the record concerns one VPN, plugin when it concerns one plugin, and exception with its
-traceback. A relative path is relative to the configuration file's directory. The file and its
-directory are created when the first record is written. The file is rotated by size, and the
-old files are renamed <name>-<extension>.00001, the newest, .00002 and so on.
+configure_log() runs when the package is imported. Each record is one
+line, a JSON object: time (UTC), level (NOTE, WARNING or ERROR),
+logger, message, vpn or plugin when the record concerns one, and
+exception with its traceback.
 """
 
 import datetime
@@ -54,8 +52,10 @@ class _JsonFormatter(logging.Formatter):
 
 
 class _Handler(RotatingFileHandler):
-    """Opens the file, creating its directory, when the first record is written: importing the
-    package writes nothing.
+    """A RotatingFileHandler that creates its file at the first record.
+
+    The directory is created too, so importing the package writes
+    nothing.
     """
 
     def _open(self):
@@ -64,7 +64,7 @@ class _Handler(RotatingFileHandler):
 
 
 def _rotated_name(default_name: str) -> str:
-    """netns-vpn.err.1, as the handler names it, becomes netns-vpn-err.00001."""
+    """Turn the handler's x.err.1 into x-err.00001."""
     base, _, number = default_name.rpartition('.')
     directory, file_name = os.path.split(base)
     stem, dot, extension = file_name.rpartition('.')
@@ -74,7 +74,11 @@ def _rotated_name(default_name: str) -> str:
 
 
 def configure_log() -> None:
-    """Send the netns_vpn logger's records to the file [log] names, replacing its handlers."""
+    """Send the netns_vpn logger's records to the file [log] names.
+
+    A relative path is relative to CONFIG_FILE's directory. The logger's
+    other handlers are removed.
+    """
     parser = config_file.read_config_file()
     path = parser.get(_GROUP, 'file', fallback=_DEFAULT_FILE)
     level_name = parser.get(_GROUP, 'level', fallback=_DEFAULT_LEVEL).upper()

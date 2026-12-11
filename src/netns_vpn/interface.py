@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Attaching a tunnel's network interface to a VPN's namespace.
+"""Attach a tunnel's network interface to a VPN's namespace.
 
-Whatever creates the interface, the VPN type calls attach() once the tunnel has its addresses:
-the interface is moved into the namespace, configured there, and every destination is routed
-through it. Each value is validated, and commands run without a shell.
+A VPN type calls attach() once the tunnel has its addresses. Each value
+is validated, and commands run without a shell.
 """
 
 import ipaddress
@@ -19,17 +18,21 @@ _IFNAME_RE = re.compile(r'^[A-Za-z0-9_.-]{1,15}$')
 
 @dataclass(frozen=True)
 class InterfaceAddress:
-    """An address of the interface: local with its prefix, or local and the peer at the other
-    end of a point-to-point link.
+    """An address of the tunnel's interface.
+
+    local, with its prefix; peer, the other end of a point-to-point
+    link, if any.
     """
 
     local: ipaddress.IPv4Interface | ipaddress.IPv6Interface
     peer: ipaddress.IPv4Address | ipaddress.IPv6Address | None = None
 
     def __post_init__(self):
+        """Refuse a peer whose address family differs from local's."""
         if self.peer is not None and self.peer.version != self.local.version:
             raise VpnError(
-                f'{self.local} and its peer {self.peer} are of different families'
+                f'{self.local} and its peer {self.peer} are of different '
+                'families'
             )
 
 
@@ -41,10 +44,11 @@ def attach(
     mtu: int,
     addresses: list[InterfaceAddress],
 ) -> None:
-    """Move interface into namespace, set its MTU and addresses, bring it up and add a default
-    route through it for each address family it has.
+    """Move interface into namespace and route everything through it.
 
-    ip: the path of the ip command.
+    Set its MTU and addresses, bring it up and add a default route
+    through it for each address family it has. ip is the path of the ip
+    command.
     """
     validate_namespace(namespace)
     if not _IFNAME_RE.match(interface):
@@ -76,7 +80,7 @@ def attach(
             local = [str(address.local.ip), 'peer', str(address.peer)]
         else:
             local = [str(address.local)]
-        # Duplicate address detection has nothing to detect at the end of a tunnel.
+        # A tunnel's end has no duplicate addresses to detect.
         options = ['nodad'] if address.local.version == 6 else []
         commands.append(
             [

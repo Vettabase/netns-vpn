@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Bring VPNs up and down: one network namespace each, the tunnel run by the VPN's type.
+"""Bring VPNs up and down, each in its own network namespace.
 
-Each VPN has a directory, private to root, under the state directory: its type, the files the
-type rendered from the configuration, and their fingerprint. A VPN is managed by this package
-when it has both that directory and its namespace.
+Each VPN has a directory, private to root, under the state directory:
+its type, the files the type rendered, and their fingerprint. A VPN is
+managed when it has both that directory and its namespace.
 
-Logged to the netns_vpn logger, each record with the VPN's name as `vpn` when it concerns one:
-what up(), down() and reconcile() change, at INFO; what they find broken and repair, at WARNING;
-their failures, at ERROR, with the exception.
+What up(), down() and reconcile() change is logged at INFO; what they
+find broken and repair, at WARNING; their failures, at ERROR.
 """
 
 import hashlib
@@ -31,15 +30,17 @@ from .vpn_type import VpnType
 
 _log = logging.getLogger(__name__)
 
-# Files of the core in each VPN's directory; the type's files go beside them.
+# The core's files in each VPN's directory, beside the type's.
 _TYPE_FILE = 'type'
 _FINGERPRINT_FILE = 'fingerprint'
 
 
 @dataclass(frozen=True)
 class VpnStatus:
-    """name: the VPN's name. type: its VPN type. running: its type reports the tunnel in
-    place. connected: the tunnel's interface is up in the namespace.
+    """A VPN managed on this host.
+
+    running: its type reports the tunnel in place. connected: the
+    tunnel's interface is up in the namespace.
     """
 
     name: str
@@ -49,7 +50,7 @@ class VpnStatus:
 
 
 def list_vpns(state_dir: Path = DEFAULT_STATE_DIR) -> list[VpnStatus]:
-    """The VPNs managed on this host."""
+    """List the VPNs managed on this host."""
     try:
         return _list_vpns(state_dir)
     except Exception:
@@ -58,14 +59,17 @@ def list_vpns(state_dir: Path = DEFAULT_STATE_DIR) -> list[VpnStatus]:
 
 
 def up(config: VpnConfig, state_dir: Path = DEFAULT_STATE_DIR) -> None:
-    """Create the VPN's namespace and start its tunnel. The tunnel is up once it connects:
-    see list_vpns(). Nothing is done while the VPN plugin of the VPN's type is being unloaded.
+    """Create the VPN's namespace and start its tunnel.
+
+    The tunnel is up once it connects: see list_vpns(). Nothing is done
+    while its VPN plugin is being unloaded.
     """
     try:
         with vpn_type_to_bring_up(config.type) as vpn_type:
             if vpn_type is None:
                 _log.warning(
-                    'VPN %s: not brought up, since plugin %s is being unloaded',
+                    'VPN %s: not brought up, since plugin %s is being '
+                    'unloaded',
                     config.name,
                     config.type,
                     extra={'vpn': config.name},
@@ -88,7 +92,7 @@ def up(config: VpnConfig, state_dir: Path = DEFAULT_STATE_DIR) -> None:
 
 
 def down(name: str, state_dir: Path = DEFAULT_STATE_DIR) -> None:
-    """Stop the VPN's tunnel and delete its namespace, its interface and its directory."""
+    """Stop the VPN's tunnel; delete its namespace and directory."""
     try:
         validate_name(name)
         found = _stop(name, state_dir)
@@ -107,9 +111,11 @@ def down(name: str, state_dir: Path = DEFAULT_STATE_DIR) -> None:
 def reconcile(
     configs: list[VpnConfig], state_dir: Path = DEFAULT_STATE_DIR
 ) -> None:
-    """Make the VPNs on this host the ones in configs: bring up those that are missing or whose
-    tunnel stopped, restart those whose configuration changed, take down the others. A VPN whose
-    type's VPN plugin is being unloaded is left to the unloading, which takes it down.
+    """Make the VPNs on this host the ones in configs.
+
+    Bring up those that are missing or whose tunnel stopped, restart
+    those whose configuration changed, take down the others. A VPN whose
+    VPN plugin is being unloaded is left to the unloading.
     """
     name = None
     try:
@@ -128,7 +134,8 @@ def reconcile(
             with vpn_type_to_bring_up(config.type) as vpn_type:
                 if vpn_type is None:
                     _log.warning(
-                        'VPN %s: not reconciled, since plugin %s is being unloaded',
+                        'VPN %s: not reconciled, since plugin %s is being '
+                        'unloaded',
                         name,
                         config.type,
                         extra={'vpn': name},
@@ -241,9 +248,7 @@ def _up(config: VpnConfig, state_dir: Path, vpn_type: VpnType) -> None:
 
 
 def _stop(name: str, state_dir: Path) -> bool:
-    """Stop the VPN's tunnel, delete its namespace and its directory; whether there was
-    anything.
-    """
+    """Take the VPN down; return whether anything was there."""
     vpn_dir = state_dir / name
     found = vpn_dir.is_dir()
     if found:
@@ -257,8 +262,9 @@ def _stop(name: str, state_dir: Path) -> bool:
 
 
 def down_vpns_of_type(type_name: str, state_dir: Path) -> None:
-    """Take down every VPN of the type that has a directory under state_dir, as its VPN plugin
-    is being unloaded.
+    """Take down the VPNs of the type with a directory under state_dir.
+
+    Called while the type's VPN plugin is being unloaded.
     """
     if not state_dir.is_dir():
         return
@@ -283,7 +289,7 @@ def down_vpns_of_type(type_name: str, state_dir: Path) -> None:
 
 
 def _recorded_type(vpn_dir: Path) -> tuple[str, VpnType]:
-    """The type of the VPN whose directory is vpn_dir: its name and the VpnType."""
+    """Return the type recorded in vpn_dir: its name and VpnType."""
     try:
         name = (vpn_dir / _TYPE_FILE).read_text()
     except FileNotFoundError:

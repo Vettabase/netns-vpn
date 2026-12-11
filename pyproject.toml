@@ -48,6 +48,10 @@ select = [
     "B",      # flake8-bugbear: likely bugs
 ]
 
+[tool.ruff.lint.per-file-ignores]
+# Tests are not a public interface: their names say what they check.
+"tests/*" = ["D1"]
+
 [tool.ruff.lint.pycodestyle]
 max-doc-length = 72
 

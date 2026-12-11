@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The settings of an OpenVPN VPN, and the OpenVPN configuration generated from them.
+"""An OpenVPN VPN's settings, and the configuration generated from them.
 
-The .ovpn file comes from the VPN's provider and is not trusted: only the directives that
-describe the connection are kept, with the values the file gives. Everything that could run
-a command, change the host or redirect files elsewhere is dropped.
+The .ovpn file comes from the VPN's provider and is not trusted: only
+the directives that describe the connection are kept, with the values
+the file gives. Whatever could run a command, change the host or
+redirect files elsewhere is dropped.
 """
 
 import re
@@ -14,7 +15,7 @@ from pathlib import Path
 from netns_vpn.config import VpnConfig
 from netns_vpn.errors import VpnConfigError
 
-# Directives that describe the connection, kept with the values the file gives.
+# Directives that describe the connection, kept with the file's values.
 _KEPT = frozenset(
     {
         # server and transport
@@ -66,7 +67,7 @@ _KEPT = frozenset(
     }
 )
 
-# Kept directives whose first argument is a file, which can also be given inline.
+# Kept directives whose first argument is a file, or an inline block.
 _FILE_DIRECTIVES = frozenset(
     {
         'ca',
@@ -80,14 +81,13 @@ _FILE_DIRECTIVES = frozenset(
     }
 )
 
-# The longest pause between two attempts to connect, in seconds. OpenVPN doubles the pause
-# after each failed attempt, up to 300 s by default.
+# The longest pause between two attempts to connect, in seconds. OpenVPN
+# doubles the pause after each failed attempt, up to 300 s by default.
 _MAX_RETRY_INTERVAL = 60
 # OpenVPN's first pause when the file gives none.
 _DEFAULT_RETRY_INTERVAL = 1
 
-# Seconds without a packet from the server after which OpenVPN reconnects, unless the VPN's
-# settings give another value.
+# The default of the ping_restart setting, in seconds.
 DEFAULT_PING_RESTART = 60
 
 _SETTINGS = frozenset(
@@ -99,11 +99,8 @@ _SETTINGS = frozenset(
 class Settings:
     """An OpenVPN VPN's settings, read from its VpnConfig.
 
-    ovpn: the text of the one .ovpn file among the VPN's files, supplied by the provider.
-    username, password: given together, when the VPN asks for them.
-    key_passphrase: when the private key is protected by one.
-    ping_restart: seconds without a packet from the server after which OpenVPN reconnects.
-        It replaces whatever the server pushes or the .ovpn file sets.
+    ovpn is the text of its .ovpn file; the other fields are the
+    settings README.md lists.
     """
 
     ovpn: str
@@ -173,8 +170,9 @@ def render(
     pid_file: Path,
     log_file: Path,
 ) -> tuple[str, dict[str, bytes]]:
-    """The OpenVPN configuration for config, to be written in vpn_dir, and the files it uses,
-    by path relative to vpn_dir.
+    """Return the OpenVPN configuration for config, and its files.
+
+    The files are by path relative to vpn_dir, where all are written.
     """
     settings = parse_settings(config)
     directives, inline = _parse(config.name, settings.ovpn)
@@ -199,13 +197,13 @@ def render(
                 ) from None
             continue
         if directive == 'keepalive':
-            # keepalive <ping> <ping-restart>: ping-restart is the VPN settings'.
+            # keepalive <ping> <restart>: restart is a setting.
             if len(tokens) != 3:
                 raise VpnConfigError(f'VPN {config.name}: invalid keepalive')
             lines.append(_join(['ping', tokens[1]]))
             continue
         if directive in ('dev', 'dev-type'):
-            # Only a tun device can carry the namespace's routes; 'dev tun' is added below.
+            # Only a tun device is supported; 'dev tun' is added below.
             if len(tokens) != 2 or not tokens[1].startswith('tun'):
                 raise VpnConfigError(
                     f'VPN {config.name}: only tun devices are supported'
@@ -219,7 +217,8 @@ def render(
                     f'VPN {config.name}: {directive} names no file'
                 )
             if tokens[1] == '[inline]':
-                # The <directive> block is the directive; a direction becomes key-direction.
+                # The <directive> block holds it; a direction becomes
+                # key-direction.
                 if len(tokens) > 2:
                     lines.append(_join(['key-direction', *tokens[2:]]))
                 continue
@@ -249,8 +248,8 @@ def render(
         'disable-dco',
         'ifconfig-noexec',
         'route-noexec',
-        # Unattended: an authentication failure, such as a server still holding the session
-        # a restart left, is retried rather than ending OpenVPN.
+        # Unattended: an authentication failure, such as a server still
+        # holding the session a restart left, is retried, not fatal.
         'auth-retry nointeract',
         _join(
             [
@@ -281,7 +280,7 @@ def render(
 
 
 def _parse(name: str, ovpn: str) -> tuple[list[list[str]], dict[str, str]]:
-    """The directives of the .ovpn file, as token lists, and its inline blocks by tag."""
+    """Return the .ovpn directives, as tokens, and inline blocks."""
     directives = []
     inline = {}
     lines = iter(ovpn.splitlines())
@@ -315,7 +314,7 @@ def _parse(name: str, ovpn: str) -> tuple[list[list[str]], dict[str, str]]:
 
 
 def _quote(token: str) -> str:
-    """A token as OpenVPN reads it back: double-quoted when it holds spaces or quotes."""
+    """Quote a token for OpenVPN when it holds spaces or quotes."""
     if token and not re.search(r'[\s"\'\\#;]', token):
         return token
     return '"' + token.replace('\\', '\\\\').replace('"', '\\"') + '"'

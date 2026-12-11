@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Open a TCP connection in a VPN's namespace and use it from the caller's own process.
+"""Open a TCP connection through a VPN, for the caller's own process.
 
-A socket belongs to the namespace it was created in for as long as it exists. A child process
-enters the namespace, connects, and passes the connected socket back over a Unix socket pair,
-so a long-lived connection, such as an SSH session, goes through the VPN while the caller stays
-where it is.
+A socket stays in the namespace it was created in, so a child process,
+netns_vpn._connect, connects in the VPN's namespace and passes the
+socket back. A long-lived connection, such as an SSH session, then goes
+through the VPN while the caller stays in its own namespace.
 
-A connection that cannot be opened through the VPN is logged at ERROR to the netns_vpn logger,
-with the VPN's name as `vpn`, as call_in_vpn logs a call it cannot make.
+A connection that cannot be opened through the VPN is logged at ERROR.
 """
 
 import logging
@@ -26,10 +25,11 @@ _MESSAGE_SIZE = 4096
 def connect_in_vpn(
     name: str, host: str, port: int, timeout: float
 ) -> socket.socket:
-    """A TCP socket connected to host:port through VPN name, in blocking mode.
+    """Return a TCP socket connected to host:port through VPN name.
 
-    Raises OSError, or TimeoutError, as socket.create_connection would when the far end cannot
-    be reached, and VpnCallError when the connection cannot be made through the VPN at all.
+    The socket is in blocking mode. Raise OSError or TimeoutError, as
+    socket.create_connection() does, when the far end cannot be reached,
+    and VpnCallError when the VPN cannot be used.
     """
     validate_name(name)
     parent, child_end = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -51,7 +51,8 @@ def connect_in_vpn(
             )
         finally:
             child_end.close()
-        # The child's own timeout bounds the connect; this one, a child that never answers.
+        # The child's timeout bounds the connect; this one, a child
+        # that never answers.
         parent.settimeout(timeout + 30)
         try:
             message, fds, _flags, _addr = socket.recv_fds(

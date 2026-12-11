@@ -1,29 +1,28 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Live test of every VPN up on this host, brought up by netns_vpn.
+"""Live test of every VPN up on this host.
 
-NETNS_VPN_TEST_TARGETS names, for each VPN, a host behind it that answers ping:
+NETNS_VPN_TEST_TARGETS names, for each VPN, a host behind it that
+answers ping:
 
     NETNS_VPN_TEST_TARGETS='lab=192.168.150.1,office=10.0.0.1'
 
-The VPNs up, as list_vpns() reports them, must be exactly the VPNs named there. For each:
+The VPNs list_vpns() reports must be exactly those. For each:
 
-- it is running and connected, and reaches its target through call_in_vpn();
-- the host's own connections do not go through it: none of the tunnel's addresses is on the
-  host, and the host's route to the target does not use one;
-- it is separate from the other VPNs: none of its tunnel's addresses is in another VPN's
-  namespace;
-- after its connection is broken with its VPN plugin's testing.break_connection(), which makes
-  the tunnel drop it and reconnect, it comes back: a new tunnel interface, connected, reaching the
-  target again, while the other VPNs' tunnel interfaces are untouched.
+- it is running and connected, and reaches its target through
+  call_in_vpn();
+- the host's own connections do not use its tunnel;
+- none of its tunnel's addresses is in another VPN's namespace;
+- once its VPN plugin's testing.break_connection() breaks it, it
+  reconnects with a new tunnel interface and reaches the target again,
+  while the other VPNs' tunnels are untouched.
 
-The only change the test makes is those broken connections, which the VPNs re-establish by
-themselves, one VPN at a time. The longest wait is for each reconnection: at most
-RECONNECT_TIMEOUT seconds, the 60 s longest pause between two attempts to connect plus a margin.
+Those broken connections, one VPN at a time, are the only change the
+test makes. Each reconnection is awaited up to RECONNECT_TIMEOUT
+seconds.
 
-Run as root, with the interpreter netns_vpn is installed in: call_in_vpn() starts its child
-with it.
+Run as root, with the interpreter netns_vpn is installed in:
 
-    NETNS_VPN_TEST_TARGETS='<vpn name>=<address>,...' tests/run_all.sh -s
+    NETNS_VPN_TEST_TARGETS='<vpn>=<address>,...' tests/run_all.sh -s
 """
 
 import importlib
@@ -38,11 +37,12 @@ import pytest
 from netns_vpn import DEFAULT_STATE_DIR, call_in_vpn, list_vpns
 from netns_vpn.plugins import get_vpn_type
 
+# The 60 s longest pause between attempts to connect, plus a margin.
 RECONNECT_TIMEOUT = 90
 
 
 def _targets() -> dict[str, str]:
-    """The VPNs to test and their targets, from NETNS_VPN_TEST_TARGETS."""
+    """Return the VPNs to test and their targets."""
     value = os.environ.get('NETNS_VPN_TEST_TARGETS', '')
     if not value.strip():
         raise pytest.UsageError(
@@ -90,9 +90,7 @@ def _namespace(name: str) -> str:
 
 
 def _tunnel(name: str) -> dict | None:
-    """The VPN's tunnel interface, with its addresses: every interface of its namespace but
-    lo.
-    """
+    """Return the VPN's tunnel interface: its namespace's one but lo."""
     links = [
         link
         for link in _ip_json('-n', _namespace(name), 'addr', 'show')
@@ -100,7 +98,8 @@ def _tunnel(name: str) -> dict | None:
     ]
     if len(links) > 1:
         pytest.fail(
-            f'{_namespace(name)} has more than one interface besides lo: {links}'
+            f'{_namespace(name)} has more than one interface besides lo: '
+            f'{links}'
         )
     return links[0] if links else None
 
@@ -136,14 +135,14 @@ def _others(name: str) -> list[str]:
 
 
 def _break_connection(vpn_type: str):
-    """The function of the VPN type's VPN plugin that breaks a VPN's connection."""
+    """Return the VPN plugin's break_connection()."""
     module = f'{type(get_vpn_type(vpn_type)).__module__}.testing'
     try:
         return importlib.import_module(module).break_connection
     except (ModuleNotFoundError, AttributeError):
         pytest.fail(
-            f'Plugin {vpn_type} has no {module}.break_connection(): the test cannot '
-            'break its VPNs'
+            f'Plugin {vpn_type} has no {module}.break_connection(): the '
+            'test cannot break its VPNs'
         )
 
 
@@ -183,7 +182,8 @@ def test_host_connections_bypass_vpn(name):
         *(_addresses(link) for link in _ip_json('addr', 'show'))
     )
     assert not tunnel_addresses & host_addresses, (
-        f'VPN {name}: the tunnel addresses {tunnel_addresses & host_addresses} are on the host'
+        f'VPN {name}: the tunnel addresses '
+        f'{tunnel_addresses & host_addresses} are on the host'
     )
 
     target = _targets()[name]
@@ -191,7 +191,8 @@ def test_host_connections_bypass_vpn(name):
     routes = _ip_json(family, 'route', 'get', target)
     sources = {route.get('prefsrc') for route in routes}
     assert not sources & tunnel_addresses, (
-        f'VPN {name}: the host reaches {target} from a tunnel address: {routes}'
+        f'VPN {name}: the host reaches {target} from a tunnel address: '
+        f'{routes}'
     )
 
 
@@ -207,7 +208,8 @@ def test_vpns_are_separate(name):
             )
         )
         assert not tunnel_addresses & other_addresses, (
-            f'VPN {name}: the tunnel addresses {tunnel_addresses & other_addresses} are in '
+            f'VPN {name}: the tunnel addresses '
+            f'{tunnel_addresses & other_addresses} are in '
             f'{_namespace(other)}'
         )
 
@@ -253,7 +255,8 @@ def test_reconnects_after_break(name):
     )
     result = _ping(name)
     assert result.returncode == 0, (
-        f'VPN {name}: {_targets()[name]} not reached after reconnecting:\n{result.stdout}'
+        f'VPN {name}: {_targets()[name]} not reached after reconnecting:'
+        f'\n{result.stdout}'
     )
 
     for other, other_before in others_before.items():
@@ -263,5 +266,6 @@ def test_reconnects_after_break(name):
             and other_before is not None
             and other_after['ifindex'] == other_before['ifindex']
         ), (
-            f"Breaking VPN {name} changed VPN {other}'s tunnel: {other_before} -> {other_after}"
+            f"Breaking VPN {name} changed VPN {other}'s tunnel: "
+            f'{other_before} -> {other_after}'
         )

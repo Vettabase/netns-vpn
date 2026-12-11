@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""load_vpn_configs(): the VPNs configured in a VPN directory, each with its vpn.cnf and its
-[vpn] group, and what it refuses.
+"""load_vpn_configs(): reading a VPN directory, and what it refuses.
 
-Each test builds its VPN directory in its tmp_path; nothing else is written. Run as root: the
-directory must be owned by root.
+Each test builds its VPN directory in tmp_path; nothing else is
+written. Run as root: the directory must be owned by root.
 
     .venv/bin/python -m pytest tests/test_vpn_configs.py
 """
@@ -27,7 +26,7 @@ def _root():
 
 @pytest.fixture
 def vpn_dir(tmp_path) -> Path:
-    """A VPN directory with one VPN, lab: its vpn.cnf and its .ovpn file, all private."""
+    """Return a private VPN directory with one VPN, lab."""
     root = tmp_path / 'vpn'
     lab = root / 'lab'
     lab.mkdir(parents=True)

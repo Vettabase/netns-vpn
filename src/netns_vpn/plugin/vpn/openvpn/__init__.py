@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The vettabase.openvpn plugin's VPN type: OpenVPN runs in the host's namespace, and only its
-tun device is moved into the VPN's namespace, by the plugin's own up hook.
+"""The vettabase.openvpn VPN plugin: OpenVPN tunnels.
 
-Settings: username and password, together; key_passphrase; ping_restart, the seconds without a
-packet from the server after which OpenVPN reconnects, 60 unless given.
-Files: exactly one .ovpn file, supplied by the provider, and the files it names by path.
+OpenVPN runs in the host's namespace; only its tun device is moved into
+the VPN's namespace, by the plugin's up hook, _hook. README.md lists the
+settings and files.
 """
 
 import logging
@@ -32,10 +31,14 @@ _log = logging.getLogger(__name__)
 
 
 class OpenVpn(VpnType):
+    """The OpenVPN VPN type."""
+
     def validate(self, config: VpnConfig) -> None:
+        """Check the settings and the .ovpn file."""
         parse_settings(config)
 
     def render(self, config: VpnConfig, vpn_dir: Path) -> dict[str, bytes]:
+        """Return OpenVPN's configuration and the files it uses."""
         text, files = render(
             config,
             vpn_dir=vpn_dir,
@@ -62,13 +65,18 @@ class OpenVpn(VpnType):
             raise VpnError(f'Cannot install OpenVPN: {result.stderr.strip()}')
 
     def start(self, vpn_dir: Path, namespace: str) -> None:
-        # With 'daemon' in the configuration, OpenVPN returns once it has read it.
+        """Start OpenVPN.
+
+        As a daemon, it returns once it has read its configuration.
+        """
         run([executable('openvpn'), '--config', str(vpn_dir / _CONFIG_FILE)])
 
     def running(self, vpn_dir: Path) -> bool:
+        """Return whether OpenVPN runs this VPN's configuration."""
         return _pid(vpn_dir) is not None
 
     def stop(self, vpn_dir: Path) -> None:
+        """Send OpenVPN SIGTERM, then SIGKILL after _STOP_TIMEOUT s."""
         pid = _pid(vpn_dir)
         if pid is None:
             return
@@ -90,7 +98,7 @@ VPN_TYPE = OpenVpn()
 
 
 def _pid(vpn_dir: Path) -> int | None:
-    """The PID of the OpenVPN running this VPN's configuration, if it runs."""
+    """Return the PID of the OpenVPN running vpn_dir's configuration."""
     try:
         pid = int((vpn_dir / _PID_FILE).read_text().strip())
         cmdline = Path(f'/proc/{pid}/cmdline').read_bytes().split(b'\0')

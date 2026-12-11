@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Run VPN tunnels in their own Linux network namespaces, and call Python functions, or open
-TCP connections, through them. Each VPN type, implemented by a VPN plugin, runs its own kind
-of tunnel.
+"""Run VPN tunnels in their own Linux network namespaces.
+
+Python functions are called, and TCP connections opened, through them.
+Each VPN type, implemented by a VPN plugin, runs its own kind of tunnel.
 """
 
 from .call import call_in_vpn

@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Fixtures for every suite.
 
-Each test reads the configuration file from its own tmp_path, where there is none unless the
-test writes one: the netns_vpn logger writes under tmp_path, and the host's
-/etc/netns-vpn is never read or written.
+CONFIG_FILE is in each test's tmp_path, absent unless the test writes
+it, so the log goes there too and /etc/netns-vpn is never touched.
 """
 
 import logging
@@ -27,8 +26,9 @@ def _config_file_in_tmp(tmp_path, monkeypatch):
 
 @pytest.fixture
 def fresh_plugins():
-    """No VPN plugin loaded, before and after the test: the next use loads them again, as the
-    configuration file then in place says.
+    """Unload every VPN plugin before and after the test.
+
+    The next use loads them again, as CONFIG_FILE then says.
     """
 
     def reset():

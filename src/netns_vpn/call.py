@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Call a Python function in a VPN's namespace, so every connection it opens goes through the VPN.
+"""Call a Python function in a VPN's namespace.
 
-The function runs in a child Python process that enters the namespace before importing anything
-of the caller's. The function, its arguments and its result are pickled: the function must be
-importable by name (defined at the top level of a module), and importing its module must have no
-side effects, as with multiprocessing's spawn. The caller's main module is never imported.
+Every connection the function opens goes through the VPN. It runs in a
+child process, netns_vpn._child, which enters the namespace before
+importing anything of the caller's. The function, its arguments and its
+result are pickled: the function must be importable by name, and
+importing its module must have no side effects, as with
+multiprocessing's spawn. The caller's main module is never imported.
 
-A call that fails outside the function, or times out, is logged at ERROR to the netns_vpn
-logger, with the VPN's name as `vpn`. The function's own exceptions are only raised.
+A call that fails outside the function, or times out, is logged at
+ERROR; the function's own exceptions are only raised.
 """
 
 import logging
@@ -33,8 +35,10 @@ def call_in_vpn(
     timeout: float | None = None,
     **kwargs: Any,
 ) -> Any:
-    """Run func(*args, **kwargs) in VPN name's namespace and return its result, or raise its
-    exception. After timeout seconds, the child process is killed and TimeoutError raised.
+    """Run func(*args, **kwargs) in the namespace of VPN name.
+
+    Return its result or raise its exception. After timeout seconds, the
+    child process is killed and TimeoutError raised.
     """
     try:
         kind, value = _call(name, func, args, kwargs, timeout)
@@ -60,7 +64,8 @@ def call_in_vpn(
 
 
 def _qualname(func: Callable[..., Any]) -> str:
-    return f'{getattr(func, "__module__", "?")}.{getattr(func, "__qualname__", repr(func))}'
+    module = getattr(func, '__module__', '?')
+    return f'{module}.{getattr(func, "__qualname__", repr(func))}'
 
 
 def _call(
@@ -70,9 +75,7 @@ def _call(
     kwargs: dict,
     timeout: float | None,
 ) -> tuple[str, Any]:
-    """('result', value), ('raised', exception) or ('failed', exception), as the child sends
-    them.
-    """
+    """Run the call in netns_vpn._child; return the outcome it sends."""
     validate_name(name)
     payload = pickle.dumps(list(sys.path)) + pickle.dumps((func, args, kwargs))
 
@@ -107,7 +110,7 @@ def _call(
             child.stdin.write(payload)
             child.stdin.close()
         except BrokenPipeError:
-            # The child exited before reading the call; its result says why.
+            # The child exited early; its result says why.
             pass
         with os.fdopen(result_read, 'rb') as result_file:
             data = result_file.read()

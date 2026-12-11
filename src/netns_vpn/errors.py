@@ -11,6 +11,7 @@ class VpnConfigError(VpnError):
 
 
 class VpnCallError(VpnError):
-    """A call through a VPN failed outside the called function, or with an exception that
-    cannot be sent back to the caller.
+    """A call through a VPN failed outside the called function.
+
+    Also raised when the function's exception cannot be sent back.
     """

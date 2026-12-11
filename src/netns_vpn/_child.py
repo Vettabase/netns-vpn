@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The child process of call_in_vpn(): enters the namespace, then runs the call.
+"""The child process of call_in_vpn(), run in the VPN's namespace.
 
-    python -I -m netns_vpn._child <namespace> <result fd>
+    python -I -m netns_vpn._child NAMESPACE FD
 
-Reads from stdin the caller's sys.path, then the function and its arguments, all pickled, and
-writes to the result file descriptor, pickled, one of: ('result', value), the function's
-result; ('raised', exception), the function's exception; ('failed', exception), the call could
-not be made or its result not sent.
+Reads from stdin, pickled, the caller's sys.path, then the function and
+its arguments. Writes to FD, pickled, one of: ('result', value);
+('raised', exception), the function's own; ('failed', exception) when
+the call cannot be made or its outcome sent.
 """
 
 import os
@@ -45,13 +45,14 @@ def main(argv: list[str]) -> None:
         try:
             data = pickle.dumps(outcome)
         except Exception:
-            # The result or the exception cannot be pickled: send what can be told of it.
+            # The outcome cannot be pickled: send what is known of it.
             kind, value = outcome
             if kind == 'result':
                 outcome = (
                     'failed',
                     VpnCallError(
-                        f'The result of type {type(value).__name__} cannot be pickled'
+                        f'The result of type {type(value).__name__} '
+                        'cannot be pickled'
                     ),
                 )
             else:
