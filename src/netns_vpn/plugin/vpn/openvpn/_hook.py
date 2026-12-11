@@ -3,7 +3,7 @@
 
 Run by OpenVPN, as root, each time it opens the tun device:
 
-    python -I -m netns_vpn.vpn_types.openvpn._hook <namespace> <path of ip>
+    python -I -m netns_vpn.plugin.vpn.openvpn._hook <namespace> <path of ip>
 
 OpenVPN appends its own arguments, which are ignored: the values come from the environment
 OpenVPN sets. Each is validated, and anything unexpected exits non-zero, which stops OpenVPN.
@@ -13,7 +13,7 @@ import ipaddress
 import os
 import sys
 
-from ...interface import InterfaceAddress, attach
+from netns_vpn.interface import InterfaceAddress, attach
 
 
 def main(argv: list[str]) -> int:

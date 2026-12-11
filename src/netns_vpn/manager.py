@@ -18,12 +18,11 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
-from ._system import executable, run
-from .config import NAMESPACE_PREFIX, VpnConfig, validate_name
+from .config import DEFAULT_STATE_DIR, NAMESPACE_PREFIX, VpnConfig, validate_name
 from .errors import VpnError
-from .vpn_types import VpnType, get_vpn_type
-
-DEFAULT_STATE_DIR = Path('/run/netns-vpn')
+from .plugins import get_vpn_type, vpn_type_to_bring_up
+from .system import executable, run
+from .vpn_type import VpnType
 
 _log = logging.getLogger(__name__)
 
@@ -54,9 +53,14 @@ def list_vpns(state_dir: Path = DEFAULT_STATE_DIR) -> list[VpnStatus]:
 
 def up(config: VpnConfig, state_dir: Path = DEFAULT_STATE_DIR) -> None:
     """Create the VPN's namespace and start its tunnel. The tunnel is up once it connects:
-    see list_vpns()."""
+    see list_vpns(). Nothing is done while the plugin of the VPN's type is being unloaded."""
     try:
-        _up(config, state_dir)
+        with vpn_type_to_bring_up(config.type) as vpn_type:
+            if vpn_type is None:
+                _log.warning('VPN %s: not brought up, since plugin %s is being unloaded',
+                             config.name, config.type, extra={'vpn': config.name})
+                return
+            _up(config, state_dir, vpn_type)
     except Exception:
         _log.exception('VPN %s: cannot bring it up', config.name, extra={'vpn': config.name})
         raise
@@ -77,7 +81,8 @@ def down(name: str, state_dir: Path = DEFAULT_STATE_DIR) -> None:
 
 def reconcile(configs: list[VpnConfig], state_dir: Path = DEFAULT_STATE_DIR) -> None:
     """Make the VPNs on this host the ones in configs: bring up those that are missing or whose
-    tunnel stopped, restart those whose configuration changed, take down the others."""
+    tunnel stopped, restart those whose configuration changed, take down the others. A VPN whose
+    type's plugin is being unloaded is left to the unloading, which takes it down."""
     name = None
     try:
         wanted = {config.name: config for config in configs}
@@ -90,20 +95,24 @@ def reconcile(configs: list[VpnConfig], state_dir: Path = DEFAULT_STATE_DIR) -> 
             _log.info('VPN %s: down, no longer configured', name, extra={'vpn': name})
 
         for name, config in wanted.items():
-            status = current.get(name)
-            if status is None:
-                reason, level = 'it was not up', logging.INFO
-            elif not status.running:
-                reason, level = f'its {status.type} tunnel had stopped', logging.WARNING
-            else:
-                vpn_type = get_vpn_type(config.type)
-                fingerprint_file = state_dir / name / _FINGERPRINT_FILE
-                if fingerprint_file.is_file() and fingerprint_file.read_text() == _fingerprint(
-                        vpn_type.name, vpn_type.render(config, state_dir / name)):
+            with vpn_type_to_bring_up(config.type) as vpn_type:
+                if vpn_type is None:
+                    _log.warning('VPN %s: not reconciled, since plugin %s is being unloaded',
+                                 name, config.type, extra={'vpn': name})
                     continue
-                reason, level = 'its configuration changed', logging.INFO
-            _stop(name, state_dir)
-            _up(config, state_dir)
+                status = current.get(name)
+                if status is None:
+                    reason, level = 'it was not up', logging.INFO
+                elif not status.running:
+                    reason, level = f'its {status.type} tunnel had stopped', logging.WARNING
+                else:
+                    fingerprint_file = state_dir / name / _FINGERPRINT_FILE
+                    if fingerprint_file.is_file() and fingerprint_file.read_text() == \
+                            _fingerprint(config.type, vpn_type.render(config, state_dir / name)):
+                        continue
+                    reason, level = 'its configuration changed', logging.INFO
+                _stop(name, state_dir)
+                _up(config, state_dir, vpn_type)
             _log.log(level, 'VPN %s: up, %s tunnel started, since %s', name, config.type,
                      reason, extra={'vpn': name})
     except Exception:
@@ -123,17 +132,16 @@ def _list_vpns(state_dir: Path) -> list[VpnStatus]:
         name = vpn_dir.name
         if NAMESPACE_PREFIX + name not in namespaces:
             continue
-        vpn_type = _recorded_type(vpn_dir)
-        vpns.append(VpnStatus(name=name, type=vpn_type.name, running=vpn_type.running(vpn_dir),
+        type_name, vpn_type = _recorded_type(vpn_dir)
+        vpns.append(VpnStatus(name=name, type=type_name, running=vpn_type.running(vpn_dir),
                               connected=_tunnel_up(NAMESPACE_PREFIX + name)))
     return vpns
 
 
-def _up(config: VpnConfig, state_dir: Path) -> None:
+def _up(config: VpnConfig, state_dir: Path, vpn_type: VpnType) -> None:
     if config.namespace in _namespaces():
         raise VpnError(f'VPN {config.name} is already up')
     ip = executable('ip')
-    vpn_type = get_vpn_type(config.type)
     vpn_type.install()
     vpn_dir = state_dir / config.name
     files = vpn_type.render(config, vpn_dir)
@@ -146,16 +154,16 @@ def _up(config: VpnConfig, state_dir: Path) -> None:
         state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         vpn_dir.mkdir(mode=0o700)
         # First, so that whatever is left behind can be stopped.
-        _write_private(vpn_dir / _TYPE_FILE, vpn_type.name.encode())
+        _write_private(vpn_dir / _TYPE_FILE, config.type.encode())
         for relative_path, content in files.items():
             path = vpn_dir / relative_path
             if path.name in (_TYPE_FILE, _FINGERPRINT_FILE) and path.parent == vpn_dir:
-                raise VpnError(f'VPN type {vpn_type.name} renders {relative_path}, '
+                raise VpnError(f'VPN type {config.type} renders {relative_path}, '
                                "the core's own file")
             path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             _write_private(path, content)
         _write_private(vpn_dir / _FINGERPRINT_FILE,
-                       _fingerprint(vpn_type.name, files).encode())
+                       _fingerprint(config.type, files).encode())
 
         run([ip, 'netns', 'add', config.namespace])
         run([ip, '-n', config.namespace, 'link', 'set', 'dev', 'lo', 'up'])
@@ -171,7 +179,7 @@ def _stop(name: str, state_dir: Path) -> bool:
     vpn_dir = state_dir / name
     found = vpn_dir.is_dir()
     if found:
-        _recorded_type(vpn_dir).stop(vpn_dir)
+        _recorded_type(vpn_dir)[1].stop(vpn_dir)
     namespace = NAMESPACE_PREFIX + name
     if namespace in _namespaces():
         found = True
@@ -180,14 +188,33 @@ def _stop(name: str, state_dir: Path) -> bool:
     return found
 
 
-def _recorded_type(vpn_dir: Path) -> VpnType:
-    """The type of the VPN whose directory is vpn_dir."""
+def down_vpns_of_type(type_name: str, state_dir: Path) -> None:
+    """Take down every VPN of the type that has a directory under state_dir, as its plugin is
+    being unloaded."""
+    if not state_dir.is_dir():
+        return
+    for vpn_dir in sorted(state_dir.iterdir()):
+        type_file = vpn_dir / _TYPE_FILE
+        if not type_file.is_file() or type_file.read_text() != type_name:
+            continue
+        name = vpn_dir.name
+        try:
+            _stop(name, state_dir)
+        except Exception:
+            _log.exception('VPN %s: cannot take it down', name, extra={'vpn': name})
+            raise
+        _log.info('VPN %s: down, since plugin %s is being unloaded', name, type_name,
+                  extra={'vpn': name})
+
+
+def _recorded_type(vpn_dir: Path) -> tuple[str, VpnType]:
+    """The type of the VPN whose directory is vpn_dir: its name and the VpnType."""
     try:
         name = (vpn_dir / _TYPE_FILE).read_text()
     except FileNotFoundError:
         raise VpnError(f'{vpn_dir} records no VPN type: stop its tunnel and delete its '
                        'namespace and the directory by hand') from None
-    return get_vpn_type(name)
+    return name, get_vpn_type(name)
 
 
 def _namespaces() -> set[str]:

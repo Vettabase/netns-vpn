@@ -12,8 +12,8 @@ The VPNs up, as list_vpns() reports them, must be exactly the VPNs named there. 
   host, and the host's route to the target does not use one;
 - it is separate from the other VPNs: none of its tunnel's addresses is in another VPN's
   namespace;
-- after its connection is broken with the signal that makes its type drop it and reconnect, it
-  comes back: a new tunnel interface, connected, reaching the target again, while the other VPNs'
+- after its connection is broken with its plugin's testing.break_connection(), which makes the
+  tunnel drop it and reconnect, it comes back: a new tunnel interface, connected, reaching the target again, while the other VPNs'
   tunnel interfaces are untouched.
 
 The only change the test makes is those broken connections, which the VPNs re-establish by
@@ -25,16 +25,17 @@ with it.
 
     NETNS_VPN_TEST_TARGETS='<vpn name>=<address>,...' tests/run_all.sh -s
 """
+import importlib
 import ipaddress
 import json
 import os
-import signal
 import subprocess
 import time
 
 import pytest
 
 from netns_vpn import DEFAULT_STATE_DIR, call_in_vpn, list_vpns
+from netns_vpn.plugins import get_vpn_type
 
 RECONNECT_TIMEOUT = 90
 
@@ -109,14 +110,14 @@ def _others(name: str) -> list[str]:
     return [status.name for status in list_vpns() if status.name != name]
 
 
-def _break_openvpn(name: str) -> None:
-    """SIGUSR1: OpenVPN closes the connection and its tun device, and reconnects."""
-    pid = int((DEFAULT_STATE_DIR / name / 'openvpn.pid').read_text().strip())
-    os.kill(pid, signal.SIGUSR1)
-
-
-# How to break a VPN's connection, per VPN type.
-_BREAK = {'openvpn': _break_openvpn}
+def _break_connection(vpn_type: str):
+    """The function of the VPN type's plugin that breaks a VPN's connection."""
+    module = f'{type(get_vpn_type(vpn_type)).__module__}.testing'
+    try:
+        return importlib.import_module(module).break_connection
+    except (ModuleNotFoundError, AttributeError):
+        pytest.fail(f'Plugin {vpn_type} has no {module}.break_connection(): the test cannot '
+                    'break its VPNs')
 
 
 def test_vpns_up_are_the_ones_named():
@@ -169,15 +170,13 @@ def test_vpns_are_separate(name):
 
 
 def test_reconnects_after_break(name):
-    vpn_type = _status(name).type
-    if vpn_type not in _BREAK:
-        pytest.fail(f'The test cannot break a VPN of type {vpn_type}')
+    break_connection = _break_connection(_status(name).type)
     before = _tunnel(name)
     assert before is not None, f'{_namespace(name)} has no tunnel interface to break'
     assert _ping(name).returncode == 0, f'VPN {name} did not work before the break'
     others_before = {other: _tunnel(other) for other in _others(name)}
 
-    _BREAK[vpn_type](name)
+    break_connection(DEFAULT_STATE_DIR / name)
 
     start = time.monotonic()
     while True:

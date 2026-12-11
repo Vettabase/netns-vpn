@@ -1,15 +1,24 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Run VPN tunnels in their own Linux network namespaces, and call Python functions, or open
-TCP connections, through them. Each VPN type runs its own kind of tunnel."""
+TCP connections, through them. Each VPN type, implemented by a plugin, runs its own kind of
+tunnel."""
 
 from .call import call_in_vpn
-from .config import VpnConfig
+from .config import DEFAULT_STATE_DIR, DEFAULT_VPN_DIR, VpnConfig, load_vpn_configs
+from .config_file import CONFIG_FILE
 from .connect import connect_in_vpn
 from .errors import VpnCallError, VpnConfigError, VpnError
-from .manager import DEFAULT_STATE_DIR, VpnStatus, down, list_vpns, reconcile, up
-from .vpn_types import VPN_TYPES
+from .log import configure_log
+from .manager import VpnStatus, down, list_vpns, reconcile, up
+from .plugins import (MATURITIES, PluginInfo, PluginStatus, list_plugins, load_plugin,
+                      unload_plugin)
+from .vpn_type import VpnType
+
+configure_log()
 
 __all__ = [
-    'DEFAULT_STATE_DIR', 'VPN_TYPES', 'VpnCallError', 'VpnConfig', 'VpnConfigError', 'VpnError',
-    'VpnStatus', 'call_in_vpn', 'connect_in_vpn', 'down', 'list_vpns', 'reconcile', 'up',
+    'CONFIG_FILE', 'DEFAULT_STATE_DIR', 'DEFAULT_VPN_DIR', 'MATURITIES', 'PluginInfo',
+    'PluginStatus', 'VpnCallError', 'VpnConfig', 'VpnConfigError', 'VpnError', 'VpnStatus',
+    'VpnType', 'call_in_vpn', 'connect_in_vpn', 'down', 'list_plugins', 'list_vpns',
+    'load_plugin', 'load_vpn_configs', 'reconcile', 'unload_plugin', 'up',
 ]

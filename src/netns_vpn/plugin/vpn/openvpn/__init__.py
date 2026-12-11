@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The openvpn VPN type: OpenVPN runs in the host's namespace, and only its tun device is moved
-into the VPN's namespace, by the package's own up hook.
+"""The vettabase.openvpn plugin's VPN type: OpenVPN runs in the host's namespace, and only its
+tun device is moved into the VPN's namespace, by the plugin's own up hook.
 
 Settings: username and password, together; key_passphrase; ping_restart, the seconds without a
 packet from the server after which OpenVPN reconnects, 60 unless given.
@@ -15,10 +15,11 @@ import sys
 import time
 from pathlib import Path
 
-from ..._system import executable, run
-from ...config import VpnConfig
-from ...errors import VpnError
-from .. import VpnType
+from netns_vpn.config import VpnConfig
+from netns_vpn.errors import VpnError
+from netns_vpn.system import executable, run
+from netns_vpn.vpn_type import VpnType
+
 from ._config import parse_settings, render
 
 _CONFIG_FILE = 'openvpn.conf'
@@ -31,8 +32,6 @@ _log = logging.getLogger(__name__)
 
 
 class OpenVpn(VpnType):
-    name = 'openvpn'
-
     def validate(self, config: VpnConfig) -> None:
         parse_settings(config)
 
@@ -74,6 +73,9 @@ class OpenVpn(VpnType):
             _log.warning('VPN %s: OpenVPN did not stop within %d s of SIGTERM; killed',
                          vpn_dir.name, _STOP_TIMEOUT, extra={'vpn': vpn_dir.name})
             os.kill(pid, signal.SIGKILL)
+
+
+VPN_TYPE = OpenVpn()
 
 
 def _pid(vpn_dir: Path) -> int | None:

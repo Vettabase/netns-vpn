@@ -10,7 +10,7 @@ import ipaddress
 import re
 from dataclasses import dataclass
 
-from ._system import run
+from .system import run
 from .config import validate_namespace
 from .errors import VpnError
 

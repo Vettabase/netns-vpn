@@ -1,0 +1,10 @@
+id = "vettabase.openvpn"
+name = "OpenVPN"
+description = "OpenVPN tunnels, from a provider's untrusted .ovpn file."
+version = "0.1.0"
+author = "Vettabase Ltd"
+license = "AGPL-3.0-only"
+maturity = "stable"
+
+[links]
+source = "https://github.com/Vettabase/netns-vpn"

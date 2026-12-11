@@ -14,9 +14,11 @@ dependencies = []
 
 [tool.setuptools.packages.find]
 where = ["src"]
+# Unversioned plugins stay out of what is built from the checkout.
+exclude = ["netns_vpn.plugin.vpn.gitignored*"]
 
 [tool.setuptools.package-data]
-"netns_vpn.vpn_types.openvpn" = ["install.sh"]
+"*" = ["plugin.toml", "*.sh", "README.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -22,8 +22,12 @@ _NOT_UP = 'test-not-up'
 
 @pytest.fixture
 def records(caplog):
+    # The netns_vpn logger does not propagate: caplog's handler is added to it.
+    logger = logging.getLogger('netns_vpn')
+    logger.addHandler(caplog.handler)
     caplog.set_level(logging.INFO, logger='netns_vpn')
-    return caplog
+    yield caplog
+    logger.removeHandler(caplog.handler)
 
 
 @pytest.fixture(scope='module')
