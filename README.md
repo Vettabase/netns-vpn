@@ -150,40 +150,7 @@ Each VPN plugin implements one VPN type, named by the VPN plugin's id. Bundled:
 |---|---|
 | [`vettabase.openvpn`](src/netns_vpn/plugin/vpn/openvpn/README.md) | OpenVPN |
 
-### Writing a VPN Plugin
-
-A VPN plugin is a directory, named as a Python package, in `src/netns_vpn/plugin/vpn/`, which is
-versioned, or in `src/netns_vpn/plugin/vpn/gitignored/`, which is not and is left out of built
-packages. It holds:
-
-- `plugin.toml`, its metadata. Only `id` is required; start it with your organisation's name,
-  as in `vettabase.openvpn`.
-
-  ```toml
-  id = "example.wireguard"
-  name = "WireGuard"
-  description = "WireGuard tunnels."
-  version = "1.0.0"
-  author = "Example Ltd"
-  license = "AGPL-3.0-only"
-  maturity = "experimental"    # experimental, development or stable
-
-  [links]
-  source = "https://example.com/wireguard-plugin"
-  ```
-
-- `__init__.py`, whose `VPN_TYPE` is an instance of a subclass of `netns_vpn.VpnType`. It
-  validates its settings and files, renders the files it needs in the VPN's directory, installs
-  its software, and starts, checks and stops the tunnel. Once the tunnel has its addresses, it
-  calls `netns_vpn.interface.attach()`, which moves the interface into the namespace, sets its
-  addresses and routes everything through it. `netns_vpn.system` runs the host's commands.
-- `testing.py`, whose `break_connection(vpn_dir)` makes the tunnel drop its connection and
-  reconnect, for the live tests.
-- `README.md`: its settings, files, requirements and limitations.
-
-A VPN plugin's code runs as root: it is loaded only when the package's directory, the VPN
-plugin directories and everything in the VPN plugin are owned by root or by the user running
-netns-vpn, writable by no one else, and not symbolic links.
+To write one, see [WRITING-VPN-PLUGINS.md](WRITING-VPN-PLUGINS.md).
 
 ## Limitations
 
