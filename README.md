@@ -179,6 +179,18 @@ temporary directories; every suite reads its configuration file from there, neve
 .venv/bin/python -m pytest tests/test_config_file.py tests/test_vpn_configs.py tests/test_plugins.py
 ```
 
+## Static Checks
+
+Before each commit, Ruff checks the staged Python files and ShellCheck the staged Bash scripts.
+A ShellCheck finding blocks the commit; Ruff only warns. Nothing is rewritten. Install them
+once per clone, after `setup.sh`:
+
+```sh
+./pre-commit-setup.sh
+```
+
+To check every file: `.venv/bin/pre-commit run --all-files`.
+
 ## License
 
 Copyright 2026 Vettabase Ltd.

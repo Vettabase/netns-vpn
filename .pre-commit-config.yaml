@@ -1,0 +1,14 @@
+# Static checks run on the staged files before each commit: Ruff for Python, ShellCheck for
+# Bash. A ShellCheck finding blocks the commit; Ruff only warns. Nothing is rewritten.
+# pre-commit-setup.sh installs them.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.7
+    hooks:
+      - id: ruff
+        args: [--exit-zero]
+        verbose: true         # pre-commit hides the output of hooks that pass
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
+    hooks:
+      - id: shellcheck

@@ -20,5 +20,35 @@ exclude = ["netns_vpn.plugin.vpn.gitignored*"]
 [tool.setuptools.package-data]
 "*" = ["plugin.toml", "*.sh", "README.md"]
 
+[tool.ruff]
+# PEP 8: 79 characters for code, 72 for comments and docstrings.
+line-length = 79
+# netns_vpn is first-party, so import groups follow PEP 8: standard
+# library, third party, then local.
+src = ["src"]
+
+[tool.ruff.lint]
+# PEP 8's indentation, whitespace and blank-line rules (E1, E2, E3) are
+# preview rules in Ruff.
+preview = true
+select = [
+    "E",      # pycodestyle errors: PEP 8 layout, imports, statements
+    "W",      # pycodestyle warnings: PEP 8 whitespace, comment length
+    "N",      # pep8-naming: PEP 8 naming conventions
+    "D",      # pydocstyle: PEP 257 docstrings, which PEP 8 refers to
+    "I",      # isort: PEP 8 import grouping and order
+    "RET501", # PEP 8: consistent return statements
+    "RET502",
+    "RET503",
+    "F",      # pyflakes: unused imports and variables, undefined names
+    "B",      # flake8-bugbear: likely bugs
+]
+
+[tool.ruff.lint.pycodestyle]
+max-doc-length = 72
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
