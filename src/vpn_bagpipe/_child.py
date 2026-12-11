@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The child process of call_in_vpn(), run in the VPN's namespace.
 
-    python -I -m netns_vpn._child NAMESPACE FD
+    python -I -m vpn_bagpipe._child NAMESPACE FD
 
 Reads from stdin, pickled, the caller's sys.path, then the function and
 its arguments. Writes to FD, pickled, one of: ('result', value);

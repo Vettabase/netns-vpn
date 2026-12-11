@@ -2,23 +2,25 @@
 """Fixtures for every suite.
 
 CONFIG_FILE is in each test's tmp_path, absent unless the test writes
-it, so the log goes there too and /etc/netns-vpn is never touched.
+it, so the log goes there too and /etc/vpn-bagpipe is never touched.
 """
 
 import logging
 
 import pytest
 
-from netns_vpn import config_file, plugins
-from netns_vpn.log import configure_log
+from vpn_bagpipe import config_file, plugins
+from vpn_bagpipe.log import configure_log
 
 
 @pytest.fixture(autouse=True)
 def _config_file_in_tmp(tmp_path, monkeypatch):
-    monkeypatch.setattr(config_file, 'CONFIG_FILE', tmp_path / 'netns-vpn.cnf')
+    monkeypatch.setattr(
+        config_file, 'CONFIG_FILE', tmp_path / 'vpn-bagpipe.cnf'
+    )
     configure_log()
     yield
-    logger = logging.getLogger('netns_vpn')
+    logger = logging.getLogger('vpn_bagpipe')
     for handler in list(logger.handlers):
         logger.removeHandler(handler)
         handler.close()

@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Live test of every VPN up on this host.
 
-NETNS_VPN_TEST_TARGETS names, for each VPN, a host behind it that
+VPN_BAGPIPE_TEST_TARGETS names, for each VPN, a host behind it that
 answers ping:
 
-    NETNS_VPN_TEST_TARGETS='lab=192.168.150.1,office=10.0.0.1'
+    VPN_BAGPIPE_TEST_TARGETS='lab=192.168.150.1,office=10.0.0.1'
 
 The VPNs list_vpns() reports must be exactly those. For each:
 
@@ -20,9 +20,9 @@ Those broken connections, one VPN at a time, are the only change the
 test makes. Each reconnection is awaited up to RECONNECT_TIMEOUT
 seconds.
 
-Run as root, with the interpreter netns_vpn is installed in:
+Run as root, with the interpreter vpn_bagpipe is installed in:
 
-    NETNS_VPN_TEST_TARGETS='<vpn>=<address>,...' tests/run_all.sh -s
+    VPN_BAGPIPE_TEST_TARGETS='<vpn>=<address>,...' tests/run_all.sh -s
 """
 
 import importlib
@@ -34,8 +34,8 @@ import time
 
 import pytest
 
-from netns_vpn import DEFAULT_STATE_DIR, call_in_vpn, list_vpns
-from netns_vpn.plugins import get_vpn_type
+from vpn_bagpipe import DEFAULT_STATE_DIR, call_in_vpn, list_vpns
+from vpn_bagpipe.plugins import get_vpn_type
 
 # The 60 s longest pause between attempts to connect, plus a margin.
 RECONNECT_TIMEOUT = 90
@@ -43,10 +43,10 @@ RECONNECT_TIMEOUT = 90
 
 def _targets() -> dict[str, str]:
     """Return the VPNs to test and their targets."""
-    value = os.environ.get('NETNS_VPN_TEST_TARGETS', '')
+    value = os.environ.get('VPN_BAGPIPE_TEST_TARGETS', '')
     if not value.strip():
         raise pytest.UsageError(
-            "Set NETNS_VPN_TEST_TARGETS to '<vpn name>=<address>,...', "
+            "Set VPN_BAGPIPE_TEST_TARGETS to '<vpn name>=<address>,...', "
             'a host behind each VPN that answers ping'
         )
     targets = {}
@@ -54,13 +54,13 @@ def _targets() -> dict[str, str]:
         name, separator, address = item.strip().partition('=')
         if not separator or not name or name in targets:
             raise pytest.UsageError(
-                f'NETNS_VPN_TEST_TARGETS: invalid or repeated {item!r}'
+                f'VPN_BAGPIPE_TEST_TARGETS: invalid or repeated {item!r}'
             )
         try:
             targets[name] = str(ipaddress.ip_address(address))
         except ValueError:
             raise pytest.UsageError(
-                f'NETNS_VPN_TEST_TARGETS: {address!r} is not an IP address'
+                f'VPN_BAGPIPE_TEST_TARGETS: {address!r} is not an IP address'
             ) from None
     return targets
 

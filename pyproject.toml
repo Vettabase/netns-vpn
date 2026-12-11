@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "netns-vpn"
+name = "vpn-bagpipe"
 version = "0.1.0"
 description = "Run VPN tunnels in their own Linux network namespaces, and call Python functions through them."
 readme = "README.md"
@@ -15,7 +15,7 @@ dependencies = []
 [tool.setuptools.packages.find]
 where = ["src"]
 # Unversioned plugins stay out of what is built from the checkout.
-exclude = ["netns_vpn.plugin.vpn.gitignored*"]
+exclude = ["vpn_bagpipe.plugin.vpn.gitignored*"]
 
 [tool.setuptools.package-data]
 "*" = ["plugin.toml", "*.sh", "README.md"]
@@ -23,7 +23,7 @@ exclude = ["netns_vpn.plugin.vpn.gitignored*"]
 [tool.ruff]
 # PEP 8: 79 characters for code, 72 for comments and docstrings.
 line-length = 79
-# netns_vpn is first-party, so import groups follow PEP 8: standard
+# vpn_bagpipe is first-party, so import groups follow PEP 8: standard
 # library, third party, then local.
 src = ["src"]
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The child process of connect_in_vpn(), run in the VPN's namespace.
 
-    python -I -m netns_vpn._connect NAMESPACE FD HOST PORT TIMEOUT
+    python -I -m vpn_bagpipe._connect NAMESPACE FD HOST PORT TIMEOUT
 
 FD is a Unix socket to the parent, which gets one message: 'ok' with the
 connected socket's descriptor; 'timeout <reason>' or 'oserror <reason>'

@@ -17,9 +17,9 @@ from pathlib import Path
 
 from .errors import VpnConfigError
 
-DEFAULT_STATE_DIR = Path('/run/netns-vpn')
+DEFAULT_STATE_DIR = Path('/run/vpn-bagpipe')
 
-DEFAULT_VPN_DIR = Path('/etc/netns-vpn/vpn')
+DEFAULT_VPN_DIR = Path('/etc/vpn-bagpipe/vpn')
 
 _SETTINGS_FILE = 'vpn.cnf'
 

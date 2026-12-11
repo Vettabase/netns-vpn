@@ -14,10 +14,10 @@ import sys
 import time
 from pathlib import Path
 
-from netns_vpn.config import VpnConfig
-from netns_vpn.errors import VpnError
-from netns_vpn.system import executable, run
-from netns_vpn.vpn_type import VpnType
+from vpn_bagpipe.config import VpnConfig
+from vpn_bagpipe.errors import VpnError
+from vpn_bagpipe.system import executable, run
+from vpn_bagpipe.vpn_type import VpnType
 
 from ._config import parse_settings, render
 

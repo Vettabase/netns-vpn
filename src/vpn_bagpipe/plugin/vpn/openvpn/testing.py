@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""What netns-vpn's live tests need from this plugin."""
+"""What VPN Bagpipe's live tests need from this plugin."""
 
 import os
 import signal

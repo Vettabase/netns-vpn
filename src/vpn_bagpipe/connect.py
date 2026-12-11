@@ -2,7 +2,7 @@
 """Open a TCP connection through a VPN, for the caller's own process.
 
 A socket stays in the namespace it was created in, so a child process,
-netns_vpn._connect, connects in the VPN's namespace and passes the
+vpn_bagpipe._connect, connects in the VPN's namespace and passes the
 socket back. A long-lived connection, such as an SSH session, then goes
 through the VPN while the caller stays in its own namespace.
 
@@ -40,7 +40,7 @@ def connect_in_vpn(
                     sys.executable,
                     '-I',
                     '-m',
-                    'netns_vpn._connect',
+                    'vpn_bagpipe._connect',
                     NAMESPACE_PREFIX + name,
                     str(child_end.fileno()),
                     host,

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from netns_vpn import VpnConfigError, load_vpn_configs
+from vpn_bagpipe import VpnConfigError, load_vpn_configs
 
 _OVPN = b'client\ndev tun\nremote 192.0.2.1 1194\n'
 _CNF = '[vpn]\ntype = vettabase.openvpn\nping_restart = 30\n'

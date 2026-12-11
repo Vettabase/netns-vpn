@@ -4,4 +4,4 @@ build/
 dist/
 .venv/
 .pytest_cache/
-src/netns_vpn/plugin/vpn/gitignored/
+src/vpn_bagpipe/plugin/vpn/gitignored/

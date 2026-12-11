@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""netns-vpn's configuration file, CONFIG_FILE.
+"""VPN Bagpipe's configuration file, CONFIG_FILE.
 
 It has the [plugins] and [log] groups. Without the file, a group or an
 option, the defaults apply; any other group or option is refused.
@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .errors import VpnConfigError
 
-CONFIG_FILE = Path('/etc/netns-vpn/netns-vpn.cnf')
+CONFIG_FILE = Path('/etc/vpn-bagpipe/vpn-bagpipe.cnf')
 
 _OPTIONS = {
     'plugins': {'load'},

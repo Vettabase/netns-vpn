@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Exceptions raised by netns_vpn."""
+"""Exceptions raised by vpn_bagpipe."""
 
 
 class VpnError(Exception):

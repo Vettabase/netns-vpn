@@ -12,8 +12,8 @@ import shlex
 from dataclasses import dataclass
 from pathlib import Path
 
-from netns_vpn.config import VpnConfig
-from netns_vpn.errors import VpnConfigError
+from vpn_bagpipe.config import VpnConfig
+from vpn_bagpipe.errors import VpnConfigError
 
 # Directives that describe the connection, kept with the file's values.
 _KEPT = frozenset(

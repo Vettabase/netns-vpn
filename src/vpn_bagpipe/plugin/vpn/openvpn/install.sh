@@ -3,7 +3,7 @@
 #
 # install.sh - Install OpenVPN 2.6 or later, which the vettabase.openvpn plugin runs.
 #
-# Run by netns_vpn, as root, before it brings up a VPN of the vettabase.openvpn type.
+# Run by vpn_bagpipe, as root, before it brings up a VPN of the vettabase.openvpn type.
 # Idempotent: when an openvpn of a suitable version is present, nothing is
 # done, and the package index is refreshed only when something has to be
 # installed.

@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from netns_vpn import (
+from vpn_bagpipe import (
     MATURITIES,
     VpnConfig,
     VpnConfigError,
@@ -32,7 +32,7 @@ from netns_vpn import (
     unload_plugin,
     up,
 )
-from netns_vpn.plugins import vpn_type_to_bring_up
+from vpn_bagpipe.plugins import vpn_type_to_bring_up
 
 pytestmark = pytest.mark.usefixtures('fresh_plugins')
 
@@ -59,7 +59,7 @@ def _config(name: str = 'lab') -> VpnConfig:
 
 
 def _log_messages(tmp_path: Path) -> list[str]:
-    path = tmp_path / 'log' / 'netns-vpn.err'
+    path = tmp_path / 'log' / 'vpn-bagpipe.err'
     return [
         json.loads(line)['message'] for line in path.read_text().splitlines()
     ]

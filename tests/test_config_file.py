@@ -13,8 +13,8 @@ from logging.handlers import RotatingFileHandler
 
 import pytest
 
-from netns_vpn import VpnConfigError, config_file, list_plugins
-from netns_vpn.log import configure_log
+from vpn_bagpipe import VpnConfigError, config_file, list_plugins
+from vpn_bagpipe.log import configure_log
 
 _OPENVPN = 'vettabase.openvpn'
 
@@ -28,7 +28,7 @@ def _handler() -> RotatingFileHandler:
     """Return the log file's handler, beside pytest's own."""
     handlers = [
         handler
-        for handler in logging.getLogger('netns_vpn').handlers
+        for handler in logging.getLogger('vpn_bagpipe').handlers
         if isinstance(handler, RotatingFileHandler)
     ]
     assert len(handlers) == 1, f'One log file handler expected: {handlers}'
@@ -44,7 +44,7 @@ def _lines(path) -> list[dict]:
 
 
 def _log_one_of_each() -> None:
-    logger = logging.getLogger('netns_vpn.test')
+    logger = logging.getLogger('vpn_bagpipe.test')
     logger.info('a note')
     logger.warning('a warning')
     logger.error('an error')
@@ -52,15 +52,15 @@ def _log_one_of_each() -> None:
 
 def test_log_defaults(tmp_path):
     handler = _handler()
-    assert handler.baseFilename == str(tmp_path / 'log' / 'netns-vpn.err')
+    assert handler.baseFilename == str(tmp_path / 'log' / 'vpn-bagpipe.err')
     assert handler.maxBytes == 10485760
     assert handler.backupCount == 10
-    assert logging.getLogger('netns_vpn').level == logging.INFO
+    assert logging.getLogger('vpn_bagpipe').level == logging.INFO
     assert not (tmp_path / 'log').exists(), 'Configuring the log wrote a file'
 
     _log_one_of_each()
     assert [
-        line['level'] for line in _lines(tmp_path / 'log' / 'netns-vpn.err')
+        line['level'] for line in _lines(tmp_path / 'log' / 'vpn-bagpipe.err')
     ] == ['NOTE', 'WARNING', 'ERROR']
 
 
@@ -91,7 +91,7 @@ def test_log_level(tmp_path, level, written):
 
 def test_log_line(tmp_path):
     _configure('[log]\nfile = x.err\n')
-    logger = logging.getLogger('netns_vpn.test')
+    logger = logging.getLogger('vpn_bagpipe.test')
     logger.info('plain')
     logger.warning('about a VPN', extra={'vpn': 'lab'})
     logger.info('about a plugin', extra={'plugin': _OPENVPN})
@@ -102,7 +102,8 @@ def test_log_line(tmp_path):
 
     plain, vpn, plugin, failure = _lines(tmp_path / 'x.err')
     assert set(plain) == {'time', 'level', 'logger', 'message'}
-    assert plain['logger'] == 'netns_vpn.test' and plain['message'] == 'plain'
+    assert plain['logger'] == 'vpn_bagpipe.test'
+    assert plain['message'] == 'plain'
     assert plain['time'].endswith('+00:00'), f'Not UTC: {plain["time"]}'
     assert vpn['vpn'] == 'lab' and 'plugin' not in vpn
     assert plugin['plugin'] == _OPENVPN and 'vpn' not in plugin
@@ -112,7 +113,7 @@ def test_log_line(tmp_path):
 
 def test_log_rotation(tmp_path):
     _configure('[log]\nfile = x.err\nmax_bytes = 300\nbackup_count = 2\n')
-    logger = logging.getLogger('netns_vpn.test')
+    logger = logging.getLogger('vpn_bagpipe.test')
     for number in range(20):
         logger.warning('line %d', number)
     assert sorted(

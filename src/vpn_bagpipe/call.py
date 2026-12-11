@@ -2,7 +2,7 @@
 """Call a Python function in a VPN's namespace.
 
 Every connection the function opens goes through the VPN. It runs in a
-child process, netns_vpn._child, which enters the namespace before
+child process, vpn_bagpipe._child, which enters the namespace before
 importing anything of the caller's. The function, its arguments and its
 result are pickled: the function must be importable by name, and
 importing its module must have no side effects, as with
@@ -75,7 +75,7 @@ def _call(
     kwargs: dict,
     timeout: float | None,
 ) -> tuple[str, Any]:
-    """Run the call in netns_vpn._child; return the outcome it sends."""
+    """Run the call in vpn_bagpipe._child; return the outcome it sends."""
     validate_name(name)
     payload = pickle.dumps(list(sys.path)) + pickle.dumps((func, args, kwargs))
 
@@ -86,7 +86,7 @@ def _call(
                 sys.executable,
                 '-I',
                 '-m',
-                'netns_vpn._child',
+                'vpn_bagpipe._child',
                 NAMESPACE_PREFIX + name,
                 str(result_write),
             ],

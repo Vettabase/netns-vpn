@@ -1,6 +1,6 @@
 # vettabase.openvpn
 
-The netns-vpn VPN plugin for OpenVPN. A VPN's `type` is `vettabase.openvpn`.
+The VPN Bagpipe VPN plugin for OpenVPN. A VPN's `type` is `vettabase.openvpn`.
 
 OpenVPN runs in the host's namespace; only its tun device is moved into the VPN's namespace.
 
@@ -24,7 +24,7 @@ again, waiting at most 60 seconds between attempts.
 ```python
 from pathlib import Path
 
-from netns_vpn import VpnConfig
+from vpn_bagpipe import VpnConfig
 
 lab = VpnConfig(
     name='lab',

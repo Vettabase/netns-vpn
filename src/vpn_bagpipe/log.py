@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The netns_vpn logger's file, configured by CONFIG_FILE's [log] group.
+"""The vpn_bagpipe logger's file, configured by CONFIG_FILE's [log] group.
 
 configure_log() runs when the package is imported. Each record is one
 line, a JSON object: time (UTC), level (NOTE, WARNING or ERROR),
@@ -18,7 +18,7 @@ from .errors import VpnConfigError
 
 _GROUP = 'log'
 
-# netns-vpn logs at the standard levels; NOTE is INFO.
+# VPN Bagpipe logs at the standard levels; NOTE is INFO.
 _LEVELS = {
     'NOTE': logging.INFO,
     'WARNING': logging.WARNING,
@@ -26,7 +26,7 @@ _LEVELS = {
 }
 _LEVEL_NAMES = {number: name for name, number in _LEVELS.items()}
 
-_DEFAULT_FILE = 'log/netns-vpn.err'
+_DEFAULT_FILE = 'log/vpn-bagpipe.err'
 _DEFAULT_LEVEL = 'NOTE'
 _DEFAULT_MAX_BYTES = 10485760
 _DEFAULT_BACKUP_COUNT = 10
@@ -74,7 +74,7 @@ def _rotated_name(default_name: str) -> str:
 
 
 def configure_log() -> None:
-    """Send the netns_vpn logger's records to the file [log] names.
+    """Send the vpn_bagpipe logger's records to the file [log] names.
 
     A relative path is relative to CONFIG_FILE's directory. The logger's
     other handlers are removed.

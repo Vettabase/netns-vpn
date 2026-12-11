@@ -3,7 +3,7 @@
 
 Run by OpenVPN, as root, each time it opens the tun device:
 
-    python -I -m netns_vpn.plugin.vpn.openvpn._hook NAMESPACE IP
+    python -I -m vpn_bagpipe.plugin.vpn.openvpn._hook NAMESPACE IP
 
 IP is the path of the ip command. OpenVPN appends its own arguments,
 which are ignored: the values come from the environment OpenVPN sets.
@@ -14,7 +14,7 @@ import ipaddress
 import os
 import sys
 
-from netns_vpn.interface import InterfaceAddress, attach
+from vpn_bagpipe.interface import InterfaceAddress, attach
 
 
 def main(argv: list[str]) -> int:
@@ -69,5 +69,5 @@ if __name__ == '__main__':
     try:
         sys.exit(main(sys.argv))
     except Exception as exc:
-        print(f'netns_vpn OpenVPN up hook: {exc}', file=sys.stderr)
+        print(f'vpn_bagpipe OpenVPN up hook: {exc}', file=sys.stderr)
         sys.exit(1)
