@@ -75,7 +75,7 @@ def _call(
     kwargs: dict,
     timeout: float | None,
 ) -> tuple[str, Any]:
-    """Run the call in vpn_bagpipe._child; return the outcome it sends."""
+    """Run the call in vpn_bagpipe._child; return its outcome."""
     validate_name(name)
     payload = pickle.dumps(list(sys.path)) + pickle.dumps((func, args, kwargs))
 

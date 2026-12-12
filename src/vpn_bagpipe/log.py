@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The vpn_bagpipe logger's file, configured by CONFIG_FILE's [log] group.
+"""The vpn_bagpipe logger's file, set by CONFIG_FILE's [log] group.
 
 configure_log() runs when the package is imported. Each record is one
 line, a JSON object: time (UTC), level (NOTE, WARNING or ERROR),
