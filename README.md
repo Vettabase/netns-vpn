@@ -47,13 +47,12 @@ up(lab)
 down('lab')
 ```
 
-Bring up the VPNs configured in `/etc/vpn-bagpipe/vpn/`, and take down the others
-([configuration](#vpn-configuration)):
+Bring up all the VPNs in a list, and take down the others ([reference](#vpns)):
 
 ```python
-from vpn_bagpipe import load_vpn_configs, reconcile
+from vpn_bagpipe import reconcile
 
-reconcile(load_vpn_configs())
+reconcile([lab, office])
 ```
 
 Call a function through a VPN ([reference](#calls), [execution methods](#execution-methods)):
@@ -93,10 +92,9 @@ Everything is imported from `vpn_bagpipe`.
 | `down(name)` | Stops the VPN's tunnel and deletes its namespace. No effect if the VPN is down. |
 | `reconcile(configs)` | Brings up the VPNs in `configs` that are down, restarts those that stopped or whose configuration changed, and takes down all others. |
 | `list_vpns()` | Returns a `VpnStatus` for each VPN that is up. |
-| `load_vpn_configs(vpn_dir)` | Returns a `VpnConfig` for each VPN configured in `vpn_dir`, `/etc/vpn-bagpipe/vpn` by default. |
 
-The first four, and `unload_plugin()`, also accept `state_dir`, the directory of the VPNs' files:
-`/run/vpn-bagpipe` by default.
+These functions, and `unload_plugin()`, also accept `state_dir`, the directory of the files of the
+VPNs that are up: `/run/vpn-bagpipe` by default.
 
 | `VpnConfig` field | Meaning |
 |---|---|
@@ -155,6 +153,7 @@ outside a call, and in threads that the function starts.
 
 | Function | Effect |
 |---|---|
+| `configure(plugins)` | Loads the VPN plugins with the ids in the list `plugins`. Without it, every VPN plugin found is loaded on first use. It must be called before any VPN plugin is used. |
 | `list_plugins()` | Returns a `PluginStatus` for each VPN plugin found: `info`, its metadata, and `loaded`. |
 | `load_plugin(plugin_id)` | Loads the VPN plugin in the calling process. |
 | `unload_plugin(plugin_id)` | Takes down the VPNs of its type, then unloads the VPN plugin in the calling process. Meanwhile, `up()` and `reconcile()` ignore the VPNs of its type. |
@@ -168,6 +167,16 @@ outside a call, and in threads that the function starts.
 | `VpnError` | A VPN cannot be brought up, taken down or used. |
 | `VpnConfigError` | A `VpnError`: a configuration or a name is not valid. |
 | `VpnCallError` | A `VpnError`: a call failed outside the called function. |
+
+### Messages
+
+VPN Bagpipe reads no configuration file and writes no log file. It sends its messages to the
+`vpn_bagpipe` logger of Python's `logging`, at the levels `INFO`, `WARNING` and `ERROR`.
+
+| Record attribute | Meaning |
+|---|---|
+| `vpn` | The name of the VPN that the message concerns, if any. |
+| `plugin` | The id of the VPN plugin that the message concerns, if any. |
 
 ## Execution Methods
 
@@ -254,60 +263,6 @@ interrupted in this way may return the end of the data instead of raising an exc
 The request has no effect on connections that are not registered, or on computations that do not
 check `timed_out` or `remaining()`.
 
-## Configuration
-
-VPN Bagpipe reads:
-
-- `/etc/vpn-bagpipe/vpn-bagpipe.cnf`: the `[plugins]` and `[log]` groups. Without the file, a
-  group or an option, the defaults apply; any other group or option is refused.
-- `/etc/vpn-bagpipe/vpn/`, read by `load_vpn_configs()`: one directory per VPN, named after the
-  VPN, holding its configuration file, `vpn.cnf`, and the VPN plugin's files. Everything in it must
-  be owned by root and closed to group and others, and nothing in it may be a symbolic link.
-
-### VPN Configuration
-
-Each VPN's configuration file, `vpn.cnf`, has a `[vpn]` group, and nothing else, beside the
-type's files:
-
-| Option | Default | Meaning |
-|---|---|---|
-| `type` | Required | The VPN type: a loaded VPN plugin's id. |
-| Others | | The VPN plugin's settings, listed in its README. |
-
-### Plugin Configuration
-
-The `[plugins]` group:
-
-| Option | Default | Meaning |
-|---|---|---|
-| `load` | Every VPN plugin found | The ids of the VPN plugins loaded on first use, comma-separated. |
-
-```ini
-[plugins]
-load = vettabase.openvpn
-```
-
-### Logging
-
-The `[log]` group configures the `vpn_bagpipe` logger when the package is imported:
-
-| Option | Default | Meaning |
-|---|---|---|
-| `file` | `log/vpn-bagpipe.err` | Log file, one JSON object per line; relative to `/etc/vpn-bagpipe`. |
-| `level` | `NOTE` | Minimum level: `NOTE` < `WARNING` < `ERROR`. |
-| `max_bytes` | `10485760` | Size at which the file is rotated. |
-| `backup_count` | `10` | Old files kept: `vpn-bagpipe-err.00001`, `.00002`... |
-
-Each line has `time` (UTC), `level`, `logger` and `message`; `vpn` or `plugin` when the record
-concerns one; `exception`, with its traceback, for a failure. The file and its directory are
-created when the first line is written. To log only warnings and errors, to a custom path:
-
-```ini
-[log]
-file = /var/log/vpn-bagpipe.err
-level = WARNING
-```
-
 ## VPN Plugins
 
 Each VPN plugin implements one VPN type, named by the VPN plugin's id. Bundled:
@@ -337,13 +292,12 @@ VPN plugin's `testing.break_connection()`, leaving the other VPNs untouched. Run
 VPN_BAGPIPE_TEST_TARGETS='<vpn name>=<address>,...' tests/run_all.sh -s
 ```
 
-The configuration file, VPN directory, VPN plugin and execution method suites need no VPN, and write
-only in pytest's temporary directories; every suite reads its configuration file from there, never
-from `/etc/vpn-bagpipe`. The execution method suite calls functions through temporary network
+The configuration, VPN plugin and execution method suites need no VPN, and write only in pytest's
+temporary directories. The execution method suite calls functions through temporary network
 namespaces, which have no name on the host. Run them as root:
 
 ```sh
-.venv/bin/python -m pytest tests/test_config_file.py tests/test_vpn_configs.py tests/test_plugins.py \
+.venv/bin/python -m pytest tests/test_configuration.py tests/test_plugins.py \
     tests/test_execution_methods.py
 ```
 

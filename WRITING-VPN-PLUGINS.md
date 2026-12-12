@@ -13,8 +13,8 @@ A VPN plugin is a directory, named as a Python package, in one of:
 - `src/vpn_bagpipe/plugin/vpn/gitignored/`, which is not versioned and is left out of built
   packages.
 
-Every VPN plugin found is loaded on first use, unless the configuration file's `[plugins]`
-group lists the ones to load.
+Every VPN plugin found is loaded on first use, unless the application calls `configure()` with the
+ids of the ones to load.
 
 ## Files
 

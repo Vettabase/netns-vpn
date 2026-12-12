@@ -5,22 +5,18 @@ Python functions are called, and TCP connections opened, through them.
 Each VPN type, implemented by a VPN plugin, runs its own kind of tunnel.
 """
 
+import logging
+
 from .call import EXECUTION_METHODS, call_in_vpn
-from .config import (
-    DEFAULT_STATE_DIR,
-    DEFAULT_VPN_DIR,
-    VpnConfig,
-    load_vpn_configs,
-)
-from .config_file import CONFIG_FILE
+from .config import DEFAULT_STATE_DIR, VpnConfig
 from .connect import connect_in_vpn
 from .errors import VpnCallError, VpnConfigError, VpnError
-from .log import configure_log
 from .manager import VpnStatus, down, list_vpns, reconcile, up
 from .plugins import (
     MATURITIES,
     PluginInfo,
     PluginStatus,
+    configure,
     list_plugins,
     load_plugin,
     unload_plugin,
@@ -28,12 +24,11 @@ from .plugins import (
 from .request import VpnRequest, current_request
 from .vpn_type import VpnType
 
-configure_log()
+# The application decides where the messages go.
+logging.getLogger(__name__).addHandler(logging.NullHandler())
 
 __all__ = [
-    'CONFIG_FILE',
     'DEFAULT_STATE_DIR',
-    'DEFAULT_VPN_DIR',
     'EXECUTION_METHODS',
     'MATURITIES',
     'PluginInfo',
@@ -46,13 +41,13 @@ __all__ = [
     'VpnStatus',
     'VpnType',
     'call_in_vpn',
+    'configure',
     'connect_in_vpn',
     'current_request',
     'down',
     'list_plugins',
     'list_vpns',
     'load_plugin',
-    'load_vpn_configs',
     'reconcile',
     'unload_plugin',
     'up',

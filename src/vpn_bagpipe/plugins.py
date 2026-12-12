@@ -2,9 +2,9 @@
 """VPN plugins, each implementing the VPN type named by its id.
 
 WRITING-VPN-PLUGINS.md describes where a VPN plugin goes and what it
-holds. The first time VPN plugins are used, those CONFIG_FILE's
-[plugins] group lists are loaded, or every one found. Afterwards they
-are loaded, unloaded and listed at runtime, in this process.
+holds. The first time VPN plugins are used, every one found is loaded,
+unless configure() has loaded those the application lists. Afterwards
+they are loaded, unloaded and listed at runtime, in this process.
 
 What load_plugin() and unload_plugin() change is logged at INFO; their
 failures, at ERROR.
@@ -18,13 +18,12 @@ import stat
 import sys
 import threading
 import tomllib
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
 
-from . import config_file
 from .config import DEFAULT_STATE_DIR
 from .errors import VpnConfigError, VpnError
 from .vpn_type import VpnType
@@ -101,6 +100,40 @@ _started = False
 _unloading: set[str] = set()
 # For each VPN plugin, how many VPNs of its type are being brought up.
 _bringing_up: dict[str, int] = {}
+
+
+def configure(plugins: Iterable[str]) -> None:
+    """Load the VPN plugins with these ids, rather than every one found.
+
+    Call it before anything else: VPN plugins are loaded at their first
+    use. Raise VpnError afterwards: use load_plugin().
+    """
+    global _started
+    try:
+        if isinstance(plugins, str):
+            raise VpnConfigError(
+                f'plugins is a list of ids, not the string {plugins!r}'
+            )
+        wanted = list(plugins)
+        with _lock:
+            if _started:
+                raise VpnError('The plugins are loaded already')
+            found = _discover()
+            unknown = [
+                str(plugin_id)
+                for plugin_id in wanted
+                if plugin_id not in found
+            ]
+            if unknown:
+                raise VpnConfigError(
+                    f'No plugin {", ".join(unknown)}; found: '
+                    f'{", ".join(sorted(found))}'
+                )
+            _load_all(found[plugin_id] for plugin_id in wanted)
+            _started = True
+    except Exception:
+        _log.exception('Cannot configure the plugins')
+        raise
 
 
 def list_plugins() -> list[PluginStatus]:
@@ -244,37 +277,17 @@ def get_vpn_type(plugin_id: str) -> VpnType:
 
 
 def _start() -> None:
-    """Load the VPN plugins at their first use, as CONFIG_FILE says."""
+    """Load every VPN plugin found, unless configure() was called."""
     global _started
-    if _started:
-        return
-    found = _discover()
-    wanted = _configured()
-    if wanted is None:
-        wanted = list(found)
-    unknown = [plugin_id for plugin_id in wanted if plugin_id not in found]
-    if unknown:
-        raise VpnConfigError(
-            f'{config_file.CONFIG_FILE}: [plugins] load lists '
-            f'{", ".join(unknown)}, not found; found: '
-            f'{", ".join(sorted(found))}'
-        )
-    for plugin_id in wanted:
-        if plugin_id not in _loaded:
-            _load(found[plugin_id])
-    _started = True
+    if not _started:
+        _load_all(_discover().values())
+        _started = True
 
 
-def _configured() -> list[str] | None:
-    """Return the ids [plugins] load lists; None without the option."""
-    parser = config_file.read_config_file()
-    if not parser.has_option('plugins', 'load'):
-        return None
-    return [
-        plugin_id.strip()
-        for plugin_id in parser['plugins']['load'].split(',')
-        if plugin_id.strip()
-    ]
+def _load_all(found: Iterable[_Found]) -> None:
+    for plugin in found:
+        if plugin.info.id not in _loaded:
+            _load(plugin)
 
 
 def _discover() -> dict[str, _Found]:

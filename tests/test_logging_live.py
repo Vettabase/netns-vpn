@@ -24,12 +24,8 @@ _NOT_UP = 'test-not-up'
 
 @pytest.fixture
 def records(caplog):
-    # The vpn_bagpipe logger does not propagate to caplog's handler.
-    logger = logging.getLogger('vpn_bagpipe')
-    logger.addHandler(caplog.handler)
     caplog.set_level(logging.INFO, logger='vpn_bagpipe')
-    yield caplog
-    logger.removeHandler(caplog.handler)
+    return caplog
 
 
 @pytest.fixture(scope='module')

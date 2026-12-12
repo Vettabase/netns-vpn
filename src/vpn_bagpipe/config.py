@@ -1,16 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The configuration of a VPN, whatever its type.
 
-It is given as a VpnConfig, or read by load_vpn_configs() from a VPN
-directory, laid out as the README's Configuration section describes.
 The core knows only a VPN's name and type: its settings and files are
 the type's, which validates them.
 """
 
-import configparser
-import os
 import re
-import stat
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -18,10 +13,6 @@ from pathlib import Path
 from .errors import VpnConfigError
 
 DEFAULT_STATE_DIR = Path('/run/vpn-bagpipe')
-
-DEFAULT_VPN_DIR = Path('/etc/vpn-bagpipe/vpn')
-
-_SETTINGS_FILE = 'vpn.cnf'
 
 NAMESPACE_PREFIX = 'vpn-'
 
@@ -86,60 +77,3 @@ def validate_namespace(namespace: str) -> None:
     if not namespace.startswith(NAMESPACE_PREFIX):
         raise VpnConfigError(f'Invalid namespace {namespace!r}')
     validate_name(namespace[len(NAMESPACE_PREFIX) :])
-
-
-def load_vpn_configs(vpn_dir: Path = DEFAULT_VPN_DIR) -> list[VpnConfig]:
-    """Read the VPNs configured in vpn_dir; none when it is missing."""
-    if not vpn_dir.exists():
-        return []
-    _check_private(vpn_dir, directory=True)
-    configs = []
-    for vpn_path in sorted(vpn_dir.iterdir()):
-        _check_private(vpn_path, directory=True)
-        files = {}
-        settings = None
-        for path in sorted(vpn_path.iterdir()):
-            _check_private(path, directory=False)
-            if path.name == _SETTINGS_FILE:
-                settings = _read_settings(path)
-            else:
-                files[path.name] = path.read_bytes()
-        if settings is None:
-            raise VpnConfigError(f'{vpn_path}: no {_SETTINGS_FILE}')
-        vpn_type = settings.pop('type', None)
-        if not vpn_type:
-            raise VpnConfigError(f'{vpn_path / _SETTINGS_FILE}: no type')
-        configs.append(
-            VpnConfig(
-                name=vpn_path.name,
-                type=vpn_type,
-                settings=settings,
-                files=files,
-            )
-        )
-    return configs
-
-
-def _read_settings(path: Path) -> dict[str, str]:
-    parser = configparser.ConfigParser(interpolation=None)
-    try:
-        parser.read_string(path.read_text(), source=str(path))
-    except configparser.Error as exc:
-        raise VpnConfigError(f'{path}: {exc}') from None
-    if parser.sections() != ['vpn']:
-        raise VpnConfigError(f'{path}: needs a [vpn] group and nothing else')
-    return dict(parser['vpn'])
-
-
-def _check_private(path: Path, *, directory: bool) -> None:
-    mode = os.lstat(path)
-    if not (
-        stat.S_ISDIR(mode.st_mode) if directory else stat.S_ISREG(mode.st_mode)
-    ):
-        raise VpnConfigError(
-            f'{path}: not a {"directory" if directory else "regular file"}'
-        )
-    if mode.st_uid != 0 or mode.st_mode & 0o077:
-        raise VpnConfigError(
-            f'{path}: must be owned by root and closed to group and others'
-        )

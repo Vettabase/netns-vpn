@@ -8,7 +8,7 @@ touched. Run as root: a test changes a file's owner.
     .venv/bin/python -m pytest tests/test_plugins.py
 """
 
-import json
+import logging
 import os
 import subprocess
 import sys
@@ -58,11 +58,11 @@ def _config(name: str = 'lab') -> VpnConfig:
     return VpnConfig(name=name, type=_OPENVPN, files={f'{name}.ovpn': _OVPN})
 
 
-def _log_messages(tmp_path: Path) -> list[str]:
-    path = tmp_path / 'log' / 'vpn-bagpipe.err'
-    return [
-        json.loads(line)['message'] for line in path.read_text().splitlines()
-    ]
+@pytest.fixture
+def log(caplog):
+    """Return a function that returns the messages logged so far."""
+    caplog.set_level(logging.INFO, logger='vpn_bagpipe')
+    return lambda: [record.getMessage() for record in caplog.records]
 
 
 def _wait_for(condition, what: str) -> None:
@@ -216,7 +216,7 @@ def test_untrusted_plugin_refused(trusted_plugin, change):
 # Loading and unloading
 
 
-def test_unload_and_load_again(tmp_path):
+def test_unload_and_load_again(tmp_path, log):
     module = type(plugins.get_vpn_type(_OPENVPN)).__module__
     unload_plugin(_OPENVPN, tmp_path / 'state')
     assert not _status(_OPENVPN).loaded
@@ -227,7 +227,7 @@ def test_unload_and_load_again(tmp_path):
     load_plugin(_OPENVPN)
     assert _status(_OPENVPN).loaded
     _config()
-    assert _log_messages(tmp_path)[-2:] == [
+    assert log()[-2:] == [
         f'Plugin {_OPENVPN}: unloaded',
         f'Plugin {_OPENVPN}: loaded, version '
         f'{_status(_OPENVPN).info.version}, from '
@@ -235,13 +235,13 @@ def test_unload_and_load_again(tmp_path):
     ]
 
 
-def test_load_and_unload_twice(tmp_path):
+def test_load_and_unload_twice(tmp_path, log):
     load_plugin(_OPENVPN)
     assert _status(_OPENVPN).loaded
     unload_plugin(_OPENVPN, tmp_path / 'state')
     unload_plugin(_OPENVPN, tmp_path / 'state')
     assert not _status(_OPENVPN).loaded
-    assert _log_messages(tmp_path)[-1] == f'Plugin {_OPENVPN}: not loaded'
+    assert log()[-1] == f'Plugin {_OPENVPN}: not loaded'
 
 
 def test_unknown_plugin_refused(tmp_path):
@@ -253,6 +253,7 @@ def test_unknown_plugin_refused(tmp_path):
 
 def test_unloading_waits_for_vpns_being_brought_up_and_skips_new_ones(
     tmp_path,
+    log,
 ):
     state_dir = tmp_path / 'state'
     held, release = threading.Event(), threading.Event()
@@ -294,7 +295,7 @@ def test_unloading_waits_for_vpns_being_brought_up_and_skips_new_ones(
     assert not unloading.is_alive()
     assert not _status(_OPENVPN).loaded
 
-    messages = _log_messages(tmp_path)
+    messages = log()
     assert (
         f'VPN lab: not brought up, since plugin {_OPENVPN} is being unloaded'
         in messages
@@ -306,7 +307,7 @@ def test_unloading_waits_for_vpns_being_brought_up_and_skips_new_ones(
     assert messages[-1] == f'Plugin {_OPENVPN}: unloaded'
 
 
-def test_unloading_takes_down_the_vpns_of_its_type(tmp_path):
+def test_unloading_takes_down_the_vpns_of_its_type(tmp_path, log):
     """Take down the VPN plugin's VPNs and keep the others.
 
     Two VPN directories, with no namespace and no tunnel: one of the
@@ -324,7 +325,7 @@ def test_unloading_takes_down_the_vpns_of_its_type(tmp_path):
     assert not (state_dir / name).exists()
     assert (state_dir / 'other').is_dir()
     assert not _status(_OPENVPN).loaded
-    assert _log_messages(tmp_path)[-2:] == [
+    assert log()[-2:] == [
         f'VPN {name}: down, since plugin {_OPENVPN} is being unloaded',
         f'Plugin {_OPENVPN}: unloaded',
     ]
