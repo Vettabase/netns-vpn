@@ -7,7 +7,7 @@ changed, and they are used for the connections that don't run through VPN Bagpip
 
 Traffic for one VPN never goes through another, and never follows the host's routes;
 only the tunnel's own connection to its VPN server uses the host's network. Functions executed in a
-thread must follow [two rules](#execution-methods) for this to hold.
+thread must follow [two rules](#rules-for-thread) for this to hold.
 
 Each VPN has a type, implemented by a VPN plugin, which runs its tunnel: its software (such as
 OpenVPN), settings, files, checks and limitations belong to the VPN plugin alone. The package core
@@ -32,116 +32,201 @@ cloud profiles via different VPNs.
 
 Each VPN plugin adds its own, needed only when a VPN of its type is brought up.
 
-## Use
+## Quick Start
 
-### Managing VPNs
+Bring up a VPN, and take it down ([reference](#vpns)):
 
 ```python
-from vpn_bagpipe import (
-    VpnConfig,
-    down,
-    list_vpns,
-    load_vpn_configs,
-    reconcile,
-    up,
-)
+from vpn_bagpipe import VpnConfig, down, up
 
-# type is a loaded plugin's id; settings and files are the plugin's, listed in its README.
+# The settings and files depend on the VPN type: see its VPN plugin's README.
 lab = VpnConfig(
     name='lab', type='vettabase.openvpn', settings=settings, files=files
 )
+up(lab)
+down('lab')
+```
 
-# Each function takes state_dir, where the VPNs' files are kept: /run/vpn-bagpipe by default.
-up(lab)  # bring up one VPN
-print(list_vpns())  # the VPNs up on this host, with their status
-down('lab')  # take one VPN down
+Bring up the VPNs configured in `/etc/vpn-bagpipe/vpn/`, and take down the others
+([configuration](#vpn-configuration)):
 
-# Bring up the VPNs passed that are missing, stopped or changed; take down the others.
-reconcile([lab])
+```python
+from vpn_bagpipe import load_vpn_configs, reconcile
 
-# The same, for the VPNs configured in /etc/vpn-bagpipe/vpn/ (see Configuration).
 reconcile(load_vpn_configs())
 ```
 
-### Managing VPN Plugins
-
-```python
-from vpn_bagpipe import list_plugins, load_plugin, unload_plugin
-
-for plugin in list_plugins():  # every plugin found, loaded or not
-    print(
-        plugin.info.id,
-        plugin.info.version,
-        plugin.info.maturity,
-        plugin.loaded,
-    )
-unload_plugin('vettabase.openvpn')  # takes down the VPNs of its type first
-load_plugin('vettabase.openvpn')
-```
-
-VPN plugins are loaded and unloaded in the calling process only. While a VPN plugin is being
-unloaded, `up()` and `reconcile()` skip the VPNs of its type; once those already being brought
-up are up, every VPN of its type is taken down and the VPN plugin is unloaded.
-
-### Calling Through a VPN
+Call a function through a VPN ([reference](#calls), [execution methods](#execution-methods)):
 
 ```python
 from vpn_bagpipe import call_in_vpn
 
-# fetch_version must be defined at the top level of an importable module. The positional and
-# keyword arguments after it are its own; timeout, in seconds, and execution_method are
-# call_in_vpn's.
 version = call_in_vpn('lab', fetch_version, '10.0.0.1', port=443, timeout=30)
-version = call_in_vpn(
-    'lab',
-    fetch_version,
-    '10.0.0.1',
-    port=443,
-    timeout=30,
-    execution_method='thread',
-)
 ```
 
-The function, its arguments and its result are copied with `pickle`. The function, and the types of
-its arguments, must be defined in an importable module, not in the main one. Importing that module
-must have no side effects.
+Open a TCP connection through a VPN ([reference](#calls)):
 
-#### Execution Methods
+```python
+from vpn_bagpipe import connect_in_vpn
 
-`execution_method` selects how the function is executed:
+sock = connect_in_vpn('lab', '10.0.0.5', 22, timeout=10)
+```
+
+Unload and load a VPN plugin ([reference](#plugins)):
+
+```python
+from vpn_bagpipe import load_plugin, unload_plugin
+
+unload_plugin('vettabase.openvpn')
+load_plugin('vettabase.openvpn')
+```
+
+## API Reference
+
+Everything is imported from `vpn_bagpipe`.
+
+### VPNs
+
+| Function | Effect |
+|---|---|
+| `up(config)` | Creates the VPN's namespace and starts its tunnel. Returns before the tunnel is connected. |
+| `down(name)` | Stops the VPN's tunnel and deletes its namespace. No effect if the VPN is down. |
+| `reconcile(configs)` | Brings up the VPNs in `configs` that are down, restarts those that stopped or whose configuration changed, and takes down all others. |
+| `list_vpns()` | Returns a `VpnStatus` for each VPN that is up. |
+| `load_vpn_configs(vpn_dir)` | Returns a `VpnConfig` for each VPN configured in `vpn_dir`, `/etc/vpn-bagpipe/vpn` by default. |
+
+The first four, and `unload_plugin()`, also accept `state_dir`, the directory of the VPNs' files:
+`/run/vpn-bagpipe` by default.
+
+| `VpnConfig` field | Meaning |
+|---|---|
+| `name` | Letters, digits, `_`, `.` and `-`, up to 100 characters. The namespace is `vpn-<name>`. |
+| `type` | The VPN type: a loaded VPN plugin's id. |
+| `settings` | The VPN type's settings, as strings by name. |
+| `files` | The VPN type's files, as bytes by file name. |
+
+| `VpnStatus` field | Meaning |
+|---|---|
+| `name`, `type` | As in `VpnConfig`. |
+| `running` | Whether the tunnel is in place. |
+| `connected` | Whether the tunnel's network interface is up. |
+
+### Calls
+
+`call_in_vpn(name, func, *args, timeout=None, execution_method='process', **kwargs)` returns the
+result of `func(*args, **kwargs)`, executed in the VPN's namespace.
+
+| Parameter | Meaning |
+|---|---|
+| `name` | The VPN's name. |
+| `func` | The function. It must be defined in an importable module, not in the main one, and importing that module must have no side effects. |
+| `args`, `kwargs` | The function's arguments. They and the result are copied with `pickle`. |
+| `timeout` | Seconds, or `None` for no timeout. |
+| `execution_method` | `process` or `thread`: see [Execution Methods](#execution-methods). |
+
+`connect_in_vpn(name, host, port, timeout)` returns a TCP socket, in blocking mode, connected to
+`host:port` through the VPN. `timeout`, in seconds, applies to connecting only. The application must
+use the socket only for that VPN.
+
+| Exception | Raised by `call_in_vpn` | Raised by `connect_in_vpn` |
+|---|---|---|
+| `TimeoutError` | The timeout was exceeded. | The timeout was exceeded. |
+| `VpnError` | The VPN is not up. | |
+| `VpnCallError` | The function could not be executed, or its result or exception could not be returned. | The VPN is not up or cannot be used. |
+| `VpnConfigError` | `name` is not valid. | `name` is not valid. |
+| `ValueError` | `execution_method` is not valid. | |
+| `OSError` | | The connection failed. |
+| Any other | The function raised it. | |
+
+### The Request
+
+`current_request()` returns the `VpnRequest` that the running function belongs to. It returns `None`
+outside a call, and in threads that the function starts.
+
+| `VpnRequest` member | Meaning |
+|---|---|
+| `vpn` | The VPN's name. |
+| `timed_out` | Whether the timeout was exceeded. |
+| `remaining()` | Returns the seconds left, or `None` if the call has no timeout. Raises `TimeoutError` if the timeout was exceeded. |
+| `connect(host, port)` | Opens a TCP connection, registers it and returns its socket. The seconds left are its timeout. |
+| `register(connection)` | Registers a connected socket and returns it. |
+
+### Plugins
+
+| Function | Effect |
+|---|---|
+| `list_plugins()` | Returns a `PluginStatus` for each VPN plugin found: `info`, its metadata, and `loaded`. |
+| `load_plugin(plugin_id)` | Loads the VPN plugin in the calling process. |
+| `unload_plugin(plugin_id)` | Takes down the VPNs of its type, then unloads the VPN plugin in the calling process. Meanwhile, `up()` and `reconcile()` ignore the VPNs of its type. |
+
+`info` has the fields of [plugin.toml](WRITING-VPN-PLUGINS.md#plugintoml), and `directory`.
+
+### Exceptions
+
+| Exception | Meaning |
+|---|---|
+| `VpnError` | A VPN cannot be brought up, taken down or used. |
+| `VpnConfigError` | A `VpnError`: a configuration or a name is not valid. |
+| `VpnCallError` | A `VpnError`: a call failed outside the called function. |
+
+## Execution Methods
+
+`call_in_vpn()` can execute a function in two ways:
 
 - `process`, the default: in a worker, a new process that executes one call and exits. Each VPN has
   a helper, a process started by the first call through that VPN. The helper imports the modules
   that calls need, once, and starts their workers.
 - `thread`: in a new thread of the application, which executes one call and ends.
 
-Both accept the same arguments, return the same results and raise the same exceptions. They differ
-as follows:
-
-| | `process` | `thread` |
-|---|---|---|
-| When the timeout is exceeded | `TimeoutError` is raised and the function is killed. | `TimeoutError` is raised, but the function may continue to run. Its result is discarded. |
-| The application's global variables | Not shared: the worker has its own. | Shared, including any open connection they contain. |
-| If the function crashes the Python interpreter | The call raises `VpnCallError`. | The application terminates. |
-| Memory | One helper for each VPN used, and one worker for each call in progress. | One thread for each call in progress. |
-| Time added to each call | About 10 milliseconds; about 100 for the first call through a VPN, which starts its helper. | Less than a millisecond. |
-
-**Use `thread` only for a function that never uses a connection opened, or a thread started, outside
-its own call.** A connection always uses the VPN it was opened through. For example, an HTTP library
-may keep connections open and identify them by address and port. If the application uses the same
-library object for two VPNs in which `10.0.0.5` is assigned to different servers, a call through one
-VPN can reuse the connection opened through the other, and send its data to the wrong server.
-Likewise, the function must not pass work to threads started outside its own call, such as those of
-a thread pool: they use the host's network. VPN Bagpipe cannot prevent either error.
-
 A helper and its workers end when the application exits. After changing a module that calls use,
 restart the application. When a VPN is taken down or recreated, its helper ends once the calls in
 progress have ended.
 
-#### The Request
+### Choosing a Method
 
-With either execution method, the function can obtain the request it belongs to. With `thread`, this
-is how it stops at the timeout:
+Use `process` unless its cost is too high for the number of VPNs or the rate of calls. Use `thread`
+only for functions that follow [its rules](#rules-for-thread).
+
+| | `process` | `thread` |
+|---|---|---|
+| When the timeout is exceeded | The function is killed. | The function may continue to run. Its result is discarded. |
+| The application's global variables | Not shared: the worker has its own. | Shared, including any open connection they contain. |
+| If the function crashes the Python interpreter | The call raises `VpnCallError`. | The application terminates. |
+| Memory | One helper for each VPN used, and one worker for each call in progress. | One thread for each call in progress. |
+
+### Performance
+
+| | `process` | `thread` |
+|---|---|---|
+| Time of one call | 8 to 9 ms | Less than 1 ms |
+| Time of the first call through a VPN | About 100 ms | Less than 1 ms |
+| CPU time of 25 simultaneous calls | About 220 ms | About 21 ms |
+| Memory of 25 simultaneous calls | 418 MB, of which 299 MB for the helpers | 19 MB |
+| Highest rate sustained | 100 to 150 calls per second | 1,200 calls per second |
+
+Measured on a host with 2 CPUs, which also ran the server and other programs. Each call made one
+HTTP request, through one of 25 network namespaces, to a server on the same host. The server replied
+immediately, except in two tests: 100 ms later for the rate, and 5 s later for the memory, where
+each call also held a TLS context. A real VPN adds its network delay equally to both methods.
+
+### Rules for `thread`
+
+A function executed with `thread` must not use:
+
+- **A connection opened outside its own call.** A connection always uses the VPN it was opened
+  through. For example, an HTTP library may keep connections open and identify them by address and
+  port. If the application uses the same library object for two VPNs in which `10.0.0.5` is assigned
+  to different servers, a call through one VPN can reuse the connection opened through the other,
+  and send its data to the wrong server.
+- **A thread started outside its own call**, such as those of a thread pool. It uses the host's
+  network.
+
+VPN Bagpipe cannot prevent either error.
+
+### Stopping at the Timeout
+
+With `thread`, a function is not killed at the timeout: it must stop by itself. [The
+request](#the-request) lets it do so. The same function also works with `process`:
 
 ```python
 from vpn_bagpipe import current_request
@@ -161,36 +246,13 @@ def fetch_banner(host, port):
     return data
 ```
 
-| Member | Meaning |
-|---|---|
-| `vpn` | The VPN's name. |
-| `timed_out` | Whether the timeout was exceeded. |
-| `remaining()` | The seconds left, or `None` if the call has no timeout. Raises `TimeoutError` if the timeout was exceeded. |
-| `connect(host, port)` | Opens a TCP connection, registers it and returns its socket. The seconds left are its timeout. |
-| `register(connection)` | Registers a connected socket and returns it. |
-
 Registered connections are shut down when the timeout is exceeded, which interrupts any operation
 waiting on them, and when the function ends. They therefore cannot be used by a later call. A read
 interrupted in this way may return the end of the data instead of raising an exception: call
 `remaining()` before using what was read.
 
-With `thread`, the request has no effect on connections that are not registered, or on
-computations that do not check `timed_out` or `remaining()`.
-
-`current_request()` returns `None` outside a call, and in threads that the function starts.
-
-### Connecting Through a VPN
-
-```python
-from vpn_bagpipe import connect_in_vpn
-
-# A TCP socket connected to 10.0.0.5:22 through the VPN, used in this process: for example,
-# as the sock of an SSH client. timeout bounds the connect, in seconds.
-sock = connect_in_vpn('lab', '10.0.0.5', 22, timeout=10)
-```
-
-There is no `execution_method`: no function of the application is executed. The application holds
-the connection, and must use it only for that VPN.
+The request has no effect on connections that are not registered, or on computations that do not
+check `timed_out` or `remaining()`.
 
 ## Configuration
 
@@ -202,7 +264,7 @@ VPN Bagpipe reads:
   VPN, holding its configuration file, `vpn.cnf`, and the VPN plugin's files. Everything in it must
   be owned by root and closed to group and others, and nothing in it may be a symbolic link.
 
-### VPNs
+### VPN Configuration
 
 Each VPN's configuration file, `vpn.cnf`, has a `[vpn]` group, and nothing else, beside the
 type's files:
@@ -212,7 +274,7 @@ type's files:
 | `type` | Required | The VPN type: a loaded VPN plugin's id. |
 | Others | | The VPN plugin's settings, listed in its README. |
 
-### VPN Plugins
+### Plugin Configuration
 
 The `[plugins]` group:
 
