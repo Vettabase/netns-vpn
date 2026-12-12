@@ -8,7 +8,7 @@ Each VPN type, implemented by a VPN plugin, runs its own kind of tunnel.
 import logging
 
 from .call import EXECUTION_METHODS, call_in_vpn
-from .config import DEFAULT_STATE_DIR, VpnConfig
+from .config import DEFAULT_STATE_DIR, VpnConfig, load_vpn_config
 from .connect import connect_in_vpn
 from .errors import VpnCallError, VpnConfigError, VpnError
 from .manager import VpnStatus, down, list_vpns, reconcile, up
@@ -48,6 +48,7 @@ __all__ = [
     'list_plugins',
     'list_vpns',
     'load_plugin',
+    'load_vpn_config',
     'reconcile',
     'unload_plugin',
     'up',

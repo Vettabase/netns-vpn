@@ -1,11 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The configuration of a VPN, whatever its type.
 
-The core knows only a VPN's name and type: its settings and files are
-the type's, which validates them.
+It is a VpnConfig, which load_vpn_config() can read from a file. The
+core knows only a VPN's name and type: its settings and files are the
+type's, which validates them.
 """
 
+import configparser
+import os
 import re
+import stat
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -77,3 +81,63 @@ def validate_namespace(namespace: str) -> None:
     if not namespace.startswith(NAMESPACE_PREFIX):
         raise VpnConfigError(f'Invalid namespace {namespace!r}')
     validate_name(namespace[len(NAMESPACE_PREFIX) :])
+
+
+def load_vpn_config(path: str | os.PathLike[str]) -> VpnConfig:
+    """Return the VpnConfig of the VPN configured in the file path.
+
+    Its [vpn] group has type, and the type's settings. The VPN is named
+    after the file's directory, whose other files are the type's. The
+    directory and its files must be owned by root, closed to group and
+    others, and not symbolic links.
+    """
+    path = Path(path).absolute()
+    directory = path.parent
+    try:
+        _check_private(directory, directory=True)
+        _check_private(path, directory=False)
+        settings = _read_settings(path)
+        files = {}
+        for other in sorted(directory.iterdir()):
+            if other != path:
+                _check_private(other, directory=False)
+                files[other.name] = other.read_bytes()
+    except OSError as exc:
+        raise VpnConfigError(f'Cannot read {path}: {exc}') from None
+    vpn_type = settings.pop('type', None)
+    if not vpn_type:
+        raise VpnConfigError(f'{path}: no type')
+    return VpnConfig(
+        name=directory.name, type=vpn_type, settings=settings, files=files
+    )
+
+
+def _read_settings(path: Path) -> dict[str, str]:
+    parser = configparser.ConfigParser(interpolation=None)
+    try:
+        parser.read_string(path.read_text(), source=str(path))
+    except configparser.Error as exc:
+        # Its message may quote the line, and so a password.
+        errors = getattr(exc, 'errors', None)
+        line = errors[0][0] if errors else getattr(exc, 'lineno', '?')
+        raise VpnConfigError(
+            f'{path}, line {line}: {type(exc).__name__}'
+        ) from None
+    except UnicodeDecodeError:
+        raise VpnConfigError(f'{path}: not UTF-8 text') from None
+    if parser.sections() != ['vpn']:
+        raise VpnConfigError(f'{path}: needs a [vpn] group and nothing else')
+    return dict(parser['vpn'])
+
+
+def _check_private(path: Path, *, directory: bool) -> None:
+    status = os.lstat(path)
+    is_kind = stat.S_ISDIR if directory else stat.S_ISREG
+    if not is_kind(status.st_mode):
+        raise VpnConfigError(
+            f'{path}: not a {"directory" if directory else "regular file"}'
+        )
+    if status.st_uid != 0 or status.st_mode & 0o077:
+        raise VpnConfigError(
+            f'{path}: must be owned by root and closed to group and others'
+        )

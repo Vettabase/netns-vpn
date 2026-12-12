@@ -47,6 +47,15 @@ up(lab)
 down('lab')
 ```
 
+Read a VPN's configuration from a file, instead of writing it in the code
+([reference](#vpn-configuration-files)):
+
+```python
+from vpn_bagpipe import load_vpn_config, up
+
+up(load_vpn_config('vpn/lab/vpn.cnf'))
+```
+
 Bring up all the VPNs in a list, and take down the others ([reference](#vpns)):
 
 ```python
@@ -109,6 +118,33 @@ VPNs that are up: `/run/vpn-bagpipe` by default.
 | `running` | Whether the tunnel is in place. |
 | `connected` | Whether the tunnel's network interface is up. |
 
+### VPN Configuration Files
+
+`load_vpn_config(path)` returns the `VpnConfig` described by the file `path` and the other files in
+its directory. Using it is optional. For example, `load_vpn_config('vpn/lab/vpn.cnf')` reads:
+
+```
+vpn/lab/vpn.cnf
+vpn/lab/lab.ovpn
+```
+
+```ini
+[vpn]
+type = vettabase.openvpn
+username = user
+password = secret
+```
+
+| `VpnConfig` field | Source |
+|---|---|
+| `name` | The name of the directory. |
+| `type` | The option `type` of the `[vpn]` group, which is the only group. |
+| `settings` | The other options of the `[vpn]` group. |
+| `files` | The other files in the directory. |
+
+The directory and its files must be owned by root, inaccessible to group and others, and not
+symbolic links. Otherwise, or if the content is not valid, `VpnConfigError` is raised.
+
 ### Calls
 
 `call_in_vpn(name, func, *args, timeout=None, execution_method='process', **kwargs)` returns the
@@ -170,7 +206,7 @@ outside a call, and in threads that the function starts.
 
 ### Messages
 
-VPN Bagpipe reads no configuration file and writes no log file. It sends its messages to the
+VPN Bagpipe writes no log file. It sends its messages to the
 `vpn_bagpipe` logger of Python's `logging`, at the levels `INFO`, `WARNING` and `ERROR`.
 
 | Record attribute | Meaning |
