@@ -1,25 +1,25 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Open a TCP connection through a VPN, for the caller's own process.
 
-A socket stays in the namespace it was created in, so a child process,
-vpn_bagpipe._connect, connects in the VPN's namespace and passes the
-socket back. A long-lived connection, such as an SSH session, then goes
-through the VPN while the caller stays in its own namespace.
+A socket stays in the namespace it was created in, so a new thread
+connects in the VPN's namespace. A long-lived connection, such as an SSH
+session, then goes through the VPN while the caller stays in its own
+namespace. There is no choice of execution method: nothing of the
+caller's runs in the thread.
 
 A connection that cannot be opened through the VPN is logged at ERROR.
 """
 
 import logging
 import socket
-import subprocess
-import sys
+import time
 
-from .config import NAMESPACE_PREFIX, validate_name
-from .errors import VpnCallError
+from .config import validate_name
+from .errors import VpnCallError, VpnError
+from .execution import open_namespace
+from .thread_method import run_in_namespace
 
 _log = logging.getLogger(__name__)
-# Enough for the longest reason the child sends.
-_MESSAGE_SIZE = 4096
 
 
 def connect_in_vpn(
@@ -32,48 +32,28 @@ def connect_in_vpn(
     and VpnCallError when the VPN cannot be used.
     """
     validate_name(name)
-    parent, child_end = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
+    port, timeout = int(port), float(timeout)
+    deadline = time.monotonic() + timeout
     try:
-        try:
-            child = subprocess.Popen(
-                [
-                    sys.executable,
-                    '-I',
-                    '-m',
-                    'vpn_bagpipe._connect',
-                    NAMESPACE_PREFIX + name,
-                    str(child_end.fileno()),
-                    host,
-                    str(int(port)),
-                    str(float(timeout)),
-                ],
-                pass_fds=(child_end.fileno(),),
+        with open_namespace(name) as namespace_fd:
+            connection = run_in_namespace(
+                namespace_fd,
+                lambda: socket.create_connection(
+                    (host, port), timeout=timeout
+                ),
+                deadline,
             )
-        finally:
-            child_end.close()
-        # The child's timeout bounds the connect; this one, a child
-        # that never answers.
-        parent.settimeout(timeout + 30)
-        try:
-            message, fds, _flags, _addr = socket.recv_fds(
-                parent, _MESSAGE_SIZE, 1
-            )
-        finally:
-            child.wait()
-    finally:
-        parent.close()
-    kind, _, reason = message.decode('utf-8', 'replace').partition(' ')
-    if kind == 'ok' and fds:
-        return socket.socket(fileno=fds[0])
-    for fd in fds:
-        socket.socket(fileno=fd).close()
-    if kind == 'timeout':
-        raise TimeoutError(f'{host}:{port} through VPN {name}: {reason}')
-    if kind == 'oserror':
-        raise OSError(f'{host}:{port} through VPN {name}: {reason}')
-    error = VpnCallError(
-        f'Cannot connect to {host}:{port} through VPN {name}: '
-        f'{reason or "the child process sent nothing"}'
-    )
-    _log.error('%s', error, extra={'vpn': name})
-    raise error
+    except TimeoutError as exc:
+        raise TimeoutError(
+            f'{host}:{port} through VPN {name}: {exc or "timed out"}'
+        ) from None
+    except OSError as exc:
+        raise OSError(f'{host}:{port} through VPN {name}: {exc}') from None
+    except VpnError as exc:
+        error = VpnCallError(
+            f'Cannot connect to {host}:{port} through VPN {name}: {exc}'
+        )
+        _log.error('%s', error, extra={'vpn': name})
+        raise error from None
+    connection.settimeout(None)
+    return connection

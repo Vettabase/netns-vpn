@@ -25,6 +25,7 @@ from .config import (
 )
 from .errors import VpnError
 from .plugins import get_vpn_type, vpn_type_to_bring_up
+from .process_method import end_helper
 from .system import executable, run
 from .vpn_type import VpnType
 
@@ -257,6 +258,7 @@ def _stop(name: str, state_dir: Path) -> bool:
     if namespace in _namespaces():
         found = True
         run([executable('ip'), 'netns', 'delete', namespace])
+    end_helper(name)
     shutil.rmtree(vpn_dir, ignore_errors=True)
     return found
 

@@ -5,7 +5,7 @@ Python functions are called, and TCP connections opened, through them.
 Each VPN type, implemented by a VPN plugin, runs its own kind of tunnel.
 """
 
-from .call import call_in_vpn
+from .call import EXECUTION_METHODS, call_in_vpn
 from .config import (
     DEFAULT_STATE_DIR,
     DEFAULT_VPN_DIR,
@@ -25,6 +25,7 @@ from .plugins import (
     load_plugin,
     unload_plugin,
 )
+from .request import VpnRequest, current_request
 from .vpn_type import VpnType
 
 configure_log()
@@ -33,6 +34,7 @@ __all__ = [
     'CONFIG_FILE',
     'DEFAULT_STATE_DIR',
     'DEFAULT_VPN_DIR',
+    'EXECUTION_METHODS',
     'MATURITIES',
     'PluginInfo',
     'PluginStatus',
@@ -40,10 +42,12 @@ __all__ = [
     'VpnConfig',
     'VpnConfigError',
     'VpnError',
+    'VpnRequest',
     'VpnStatus',
     'VpnType',
     'call_in_vpn',
     'connect_in_vpn',
+    'current_request',
     'down',
     'list_plugins',
     'list_vpns',
