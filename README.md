@@ -124,7 +124,7 @@ as follows:
 | The application's global variables | Not shared: the worker has its own. | Shared, including any open connection they contain. |
 | If the function crashes the Python interpreter | The call raises `VpnCallError`. | The application terminates. |
 | Memory | One helper for each VPN used, and one worker for each call in progress. | One thread for each call in progress. |
-| Time added to each call | A few milliseconds; more for the first call through a VPN, which starts its helper. | Less than a millisecond. |
+| Time added to each call | About 10 milliseconds; about 100 for the first call through a VPN, which starts its helper. | Less than a millisecond. |
 
 **Use `thread` only for a function that never uses a connection opened, or a thread started, outside
 its own call.** A connection always uses the VPN it was opened through. For example, an HTTP library
