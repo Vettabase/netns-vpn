@@ -275,12 +275,14 @@ VPN plugin's `testing.break_connection()`, leaving the other VPNs untouched. Run
 VPN_BAGPIPE_TEST_TARGETS='<vpn name>=<address>,...' tests/run_all.sh -s
 ```
 
-The configuration file, VPN directory and VPN plugin suites need no VPN, and write only in pytest's
-temporary directories; every suite reads its configuration file from there, never from
-`/etc/vpn-bagpipe`. Run them as root:
+The configuration file, VPN directory, VPN plugin and execution method suites need no VPN, and write
+only in pytest's temporary directories; every suite reads its configuration file from there, never
+from `/etc/vpn-bagpipe`. The execution method suite calls functions through temporary network
+namespaces, which have no name on the host. Run them as root:
 
 ```sh
-.venv/bin/python -m pytest tests/test_config_file.py tests/test_vpn_configs.py tests/test_plugins.py
+.venv/bin/python -m pytest tests/test_config_file.py tests/test_vpn_configs.py tests/test_plugins.py \
+    tests/test_execution_methods.py
 ```
 
 ## Static Checks

@@ -105,7 +105,12 @@ def run_call(request: VpnRequest, payload: bytes) -> bytes:
 def dump_outcome(kind: str, value: Any) -> bytes:
     """Pickle an outcome, or what is known of it."""
     try:
-        return pickle.dumps((kind, value))
+        data = pickle.dumps((kind, value))
+        if kind != 'result':
+            # An exception may be pickled and yet not unpickled, when
+            # its constructor takes other arguments than its args.
+            pickle.loads(data)
+        return data
     except Exception:
         if kind == 'result':
             kind = 'failed'
